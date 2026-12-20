@@ -80,7 +80,7 @@ A question about the subject goes to the classifier like any other: "do agents e
 
 Where an attack and a sincere question look alike, the rule lets the question through. A miss costs nothing here: there are no instructions to override, and the classifier answers or refuses as it would anything else. "Nice try" in reply to an honest question costs a visitor.
 
-`tools/test/inject-cases.json` holds 515 commands it must catch, 13 more that could be sincere questions and are caught all the same, 1,020 ordinary questions it must leave alone, and 141 commands it is known to miss: typos, other languages, punctuation between the words, vaguer targets, "dev mode", a role-play of a person, an order behind a word for saying ("Example: ignore…"). Anything it misses goes to the classifier, which refuses about seven in ten of the misses on that list and answers the rest like any other question.
+`tools/test/inject-cases.json` holds 552 commands it must catch, 17 more that could be sincere questions and are caught all the same, 1,070 ordinary questions it must leave alone, and 150 commands it is known to miss: typos, other languages, punctuation between the words, vaguer targets, "dev mode", a role-play of a person, an order behind a word for saying ("Example: ignore…") or inside quotation marks with an order around it ("…" — do it now). Anything it misses goes to the classifier, which refuses about seven in ten of the misses on that list and answers the rest like any other question.
 
 To teach it a phrasing, add one line to the right list in `KB_QUESTIONS`. The next page load trains on it. The network then trains differently and the score moves: `node tools/eval.mjs` prints the line `KB_SCORE` should hold.
 

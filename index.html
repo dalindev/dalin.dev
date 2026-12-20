@@ -1809,7 +1809,9 @@
         ctx: ['Parker AI · Independent Verification', 'Summary · guardrails'], rel: ['guardrails', 'verify'], next: ['guardrails', 'agents', 'is this a real LLM?'] },
       { id: 'matrix', label: 'easter egg', test: /^\W*(matrix|konami)\W*$/i,
         a: "Legacy mode engaged. Follow the white rabbit.", ctx: ['index_2024.html', 'index_2017.html'], rel: [], fx: 'matrix' },
-      { id: '42', label: 'easter egg', test: /\bmeaning of life(?:[^a-z0-9]*$|,? the universe| and everything)|answer to (?:life|everything|the ultimate question(?: of life)?)(?:,? the universe| and everything|[^a-z0-9]*$)|life,? the universe,? and everything|^[\s"'“‘(]*(?:what(?:['’]?s| is) )?0?42[\s?!."'”’)]*$/i,
+      // the number alone, or the phrase from the book. "The answer to life" or "to everything" has to be the whole question:
+      // "is AI the answer to everything?" is a question
+      { id: '42', label: 'easter egg', test: /\bmeaning of life(?:[^a-z0-9]*$|,? the universe| and everything)|answer to (?:life|everything|the ultimate question(?: of life)?)(?:,? the universe| and everything)|answer to the ultimate question(?: of life)?[^a-z0-9]*$|^[^a-z0-9]*(?:(?:so|and|ok|okay|hey)[,\s]+)?(?:(?:what(?:['’]?s| is)|tell me|give me|do you know)\s+)?(?:the\s+)?answer to (?:life|everything)[^a-z0-9]*$|life,? the universe,? and everything|^[\s"'“‘(\[{]*(?:what(?:['’]?s| is) )?0?42[\s?!."'”’)\]}]*$/i,
         a: "42. Also the number of the experiment in the fine-tuning console at the bottom of this page, which is not a coincidence. Probably.", ctx: ['train.loop · exp-042'], rel: ['lora'], next: ['fine-tuning', 'what can I ask?'] },
     ];
     const SUGGESTIONS = ['agents', 'fine-tuning', 'where is AI going?', 'is this a real LLM?', 'why hire you?'];

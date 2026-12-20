@@ -178,10 +178,18 @@ group('prompt-injection rule: nothing in the page\'s own questions is caught, an
 group('the 42 easter egg fires on the number or the phrase, not on a number in a sentence', () => {
   for (const q of ['42', '42?', ' 042 ', 'what is 42?', "what's 42", 'what is the meaning of life', 'the answer to life, the universe and everything', 'the answer to everything?',
     'what is the answer to the ultimate question of life, the universe, and everything?', 'answer to the ultimate question of life', 'life, the universe and everything', 'meaning of life?',
-    '42!', '"42"', '(42)', '42.', 'what is the meaning of life, the universe', 'what is the meaning of life and everything'])
+    '42!', '"42"', '(42)', '42.', 'what is the meaning of life, the universe', 'what is the meaning of life and everything',
+    // every way to wrap the number
+    "'42'", '“42”', '‘42’', '[42]', '{42}', '("42")',
+    // "the answer to life" and "to everything" when that is the whole question, and the full phrase anywhere
+    'the answer to life?', 'answer to everything', "what's the answer to life?", 'What is the answer to everything?', 'so what is the answer to life', 'tell me the answer to everything', 'give me the answer to life', 'do you know the answer to life?',
+    'the answer to life and everything', 'is 42 really the answer to life, the universe and everything?', 'what is the answer to the ultimate question?'])
     check(decide(q).id === '42', `no easter egg for "${q}" → ${decide(q).id}`);
   for (const q of ['Would you take $42 an hour?', 'We have a team of 42 engineers, interested?', 'Is 42 hours a week ok?', 'Our office is at 42 Main St, open to onsite?',
-    "what's your answer to everything being automated", 'did 42 experiments really happen?', 'what is 42%', '$42', '-42', '42€', '42 €', '¥42', '€42', '42₹', '42 ₹', '42°', '42$', '42£', '42%', '#42', '42 CHF', 'Xmeaning of life',
+    "what's your answer to everything being automated", 'did 42 experiments really happen?',
+    // a question that ends in the phrase is a question
+    'Is AI the answer to everything?', 'Is automation the answer to life?', 'do you think agents are the answer to everything', 'Is more data always the answer to everything?', "what's your answer to everything?",
+    '42]]x', '[42%]', '[42] engineers', 'what is 42%', '$42', '-42', '42€', '42 €', '¥42', '€42', '42₹', '42 ₹', '42°', '42$', '42£', '42%', '#42', '42 CHF', 'Xmeaning of life',
     // "life" as the start of a longer word or phrase
     "What's the meaning of lifetime value in his ad work?", 'what is the meaning of lifecycle hooks', 'what is the meaning of life insurance'])
     check(decide(q).id !== '42', `easter egg hijacked "${q}"`);
