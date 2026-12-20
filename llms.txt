@@ -326,7 +326,7 @@ Get Movin' Crew: school fundraising for 1M+ users in the US. Front end, email, a
 
 ## Questions and answers
 
-The answers the on-page model gives, written by me.
+The answers the on-page model gives, written by me. They speak to a visitor of https://dalin.dev: "this page" and "here" mean that page, and "your browser" is the visitor's. Where an answer speaks of Dalin in the third person, "I" is the model.
 
 ### Tell me about yourself
 
@@ -340,7 +340,7 @@ A bit more on the AI side: the eval framework tests 50+ models, plus their think
 
 ### Have you built AI agents?
 
-I built a 10+ agent loop covering intake, coding, QA, security, incident response, and release. It runs on top of Status Island, which tracks live health across 30+ systems. Agents ship to production, write data, and run migrations. Each kind of change starts behind a human yes and goes automatic as it earns trust, so the automated share climbs from 10% toward 99%. The last 1% still needs a person. Clean-context QA and Security agents verify every diff against real replicas, previews, and logs before anything merges. The team itself is a Chief of Staff bot directing about ten specialist Grok bots (ask me about Grok bots). You can watch a version of it in the office below.
+I built a 10+ agent loop covering intake, coding, QA, security, incident response, and release. It runs on top of Status Island, which tracks live health across 30+ systems. Agents ship to production, write data, and run migrations. Each kind of change starts behind a human yes and goes automatic as it earns trust, so the automated share climbs from 10% toward 99%. The last 1% still needs a person. Clean-context QA and Security agents verify every diff against real replicas, previews, and logs before anything merges. The team itself is a Chief of Staff bot directing about ten specialist Grok bots (ask me about Grok bots). You can watch a version of it in the office on the page (https://dalin.dev/#office).
 
 Under the hood: QA and Security agents work in a clean context, so they check the diff against real replicas, previews, and logs instead of trusting the author's notes. Every finding gets fixed or answered before merge. Senior engineering, QA, and security practices live on as skills and repo feature maps, and a daily self-review scorecard audits the agents and updates their rules automatically.
 
@@ -378,7 +378,7 @@ An OSS bot works on open-source fixes for tools we depend on, Temporal and Supab
 
 ### Have you fine-tuned models?
 
-I trained our self-hosted fine-tuned LLMs. They match frontier-model quality at 200× lower cost and serve billions of requests a week. Inference runs async on GPU clusters through a job queue with producers and finalizers, which saves even more. The research and training loop behind them is automated too: agents run the experiments, monitor the runs, and iterate. On top of that, a continuous learning pipeline turns user reactions and feedback into a training queue for models and LLM judges. It also distills domain experts' outputs, chats, and review history into vision+text → text reasoning models. The 👍 button below is a tiny version of that.
+I trained our self-hosted fine-tuned LLMs. They match frontier-model quality at 200× lower cost and serve billions of requests a week. Inference runs async on GPU clusters through a job queue with producers and finalizers, which saves even more. The research and training loop behind them is automated too: agents run the experiments, monitor the runs, and iterate. On top of that, a continuous learning pipeline turns user reactions and feedback into a training queue for models and LLM judges. It also distills domain experts' outputs, chats, and review history into vision+text → text reasoning models. The 👍 button on the page (https://dalin.dev/#ask) is a tiny version of that.
 
 More on serving: inference runs async on GPU clusters through a job queue. Producers put the work on the queue and finalizers collect the results, which saves even more on cost. On the learning side, user reactions feed a training queue for the next round of fine-tuning, and agents run the experiments, watch the runs, and iterate.
 
@@ -418,7 +418,7 @@ At Shopify I was on Money / Capital. I refactored the Capital offer decision tre
 
 ### How many years of experience do you have?
 
-10+ years of shipping production systems: Parker AI (Senior Full Stack & AI Developer, 2023 to now), Orium (Senior Product Developer, 2022–23), Shopify (Developer, Money / Capital, 2019–20), Combyne AG, formerly FarmLead (Full Stack, 2017–19), i-Sight (2016–17), and Events.com (2015–16). I've also run my own company, HiNature Ltd, since 2019. The career clock in the knowledge map below draws all of it.
+10+ years of shipping production systems: Parker AI (Senior Full Stack & AI Developer, 2023 to now), Orium (Senior Product Developer, 2022–23), Shopify (Developer, Money / Capital, 2019–20), Combyne AG, formerly FarmLead (Full Stack, 2017–19), i-Sight (2016–17), and Events.com (2015–16). I've also run my own company, HiNature Ltd, since 2019. The career clock in the knowledge map on the page (https://dalin.dev/#map) draws all of it.
 
 ### Have you started a company?
 
@@ -442,7 +442,7 @@ Where I'm strongest is taking AI from a demo to production: agents that do real 
 
 ### What is your tech stack?
 
-Day to day I work in TypeScript and Python, with React, Next.js, and Node.js on top, Temporal for workflows, Postgres and Supabase for data, and the Claude, OpenAI, and Gemini APIs, plus self-hosted models on GPU clusters. Earlier I shipped with Ruby on Rails, PHP, Vue, Backbone, Elasticsearch, Redis, and AWS. The knowledge map below has every skill with evidence.
+Day to day I work in TypeScript and Python, with React, Next.js, and Node.js on top, Temporal for workflows, Postgres and Supabase for data, and the Claude, OpenAI, and Gemini APIs, plus self-hosted models on GPU clusters. Earlier I shipped with Ruby on Rails, PHP, Vue, Backbone, Elasticsearch, Redis, and AWS. The knowledge map on the page (https://dalin.dev/#map) has every skill with evidence.
 
 ### What work are you proudest of?
 
@@ -470,7 +470,7 @@ As a lookup table, my weakness is anything that isn't in the resume. Dalin is ha
 
 ### Can I see your resume?
 
-The full resume is one click away: [Dalin_Huang_Resume_2026.pdf](Dalin_Huang_Resume_2026.pdf). The short version: 10+ years shipping production systems, now a Senior AI Developer focused on agent systems at Parker AI, with Orium, Shopify, and Combyne AG before that. The Experience section below has every role.
+The full resume is one click away: [Dalin_Huang_Resume_2026.pdf](https://dalin.dev/Dalin_Huang_Resume_2026.pdf). The short version: 10+ years shipping production systems, now a Senior AI Developer focused on agent systems at Parker AI, with Orium, Shopify, and Combyne AG before that. The Experience section above has every role.
 
 ### Can you build an MVP?
 
@@ -482,7 +482,7 @@ On the side: [Agent Island](https://agent-island-liard.vercel.app/), a live pixe
 
 ### How do you use AI in your own work?
 
-My own workflow is agentic. Grok bots triage tickets, dig read-only, and draft small fixes; heavy work goes to Claude Code on my machine with a verify-first brief; QA bots verify against real previews and logs. Autonomy is earned: a kind of change starts behind my yes and goes automatic once it has a track record, prod deploys, data writes, and migrations included. Money and customer messages always wait for me. The office below shows the whole team. At home, I build things with my kids using Claude Code.
+My own workflow is agentic. Grok bots triage tickets, dig read-only, and draft small fixes; heavy work goes to Claude Code on my machine with a verify-first brief; QA bots verify against real previews and logs. Autonomy is earned: a kind of change starts behind my yes and goes automatic once it has a track record, prod deploys, data writes, and migrations included. Money and customer messages always wait for me. The office on the page (https://dalin.dev/#office) shows the whole team. At home, I build things with my kids using Claude Code.
 
 ### Where do you think AI is going?
 

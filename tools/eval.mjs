@@ -16,7 +16,7 @@
 //   practice     in index.html (KB_TRAIN, KB_OOS), next to the keywords and example questions written by hand.
 //                The network trains on these.
 //   development  tools/dev-test. Never trained on, but looked at while building: design choices were compared on it and
-//                the two thresholds (SURE, KEYED_YIELD) were set on it. Its score is the optimistic one.
+//                the 20% bar (SURE) was set on it. Its score is the optimistic one.
 //   blind        tools/blind-test. Kept unread: this script scores it and prints totals, and nobody building the router has
 //                opened it. The router did change after its first score; README.md lists how, and which questions moved
 //                to the development test because a change answered their score. KB_SCORE on the page quotes this one:
@@ -84,13 +84,25 @@ const badAt = s => {
   return lo;
 };
 const IN = ['recruiter', 'engineer', 'messy'], KINDS = ['oos', 'multi', 'inject', 'topic'];
+// A kind is named in an error only when it has the shape of one. Anything else could be a question typed into the wrong
+// field, so it is described by its length or its type, and the text itself is never shown.
+const what = v => v === null ? 'null' : v === undefined ? 'missing' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : 'a ' + typeof v;
+const safe = v => typeof v === 'string' ? (/^[a-z_]{1,20}$/.test(v) ? v : `(${v.length} characters)`) : `(${what(v)})`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function loadSets(which = 'blind', dir = DIRS[which]) {
+  // Every file is a list of items, each with its question as text in q, its label as text in expect and, if it has one, a
+  // list in also. Anything else would crash later, in code that does not know to keep the question out of its error
+  // message, so it stops here and says how many, never which.
   const rd = f => { const file = path.join(dir, f), s = fs.readFileSync(file, 'utf8');
-    try { return JSON.parse(s); } catch { const ls = s.slice(0, badAt(s)).split('\n'); throw new Error(`${file}: not valid JSON at line ${ls.length}, column ${ls.at(-1).length + 1}`); } };
+    let v; try { v = JSON.parse(s); } catch { const ls = s.slice(0, badAt(s)).split('\n'); throw new Error(`${file}: not valid JSON at line ${ls.length}, column ${ls.at(-1).length + 1}`); }
+    if (!Array.isArray(v)) throw new Error(`${file}: not a list of questions but ${what(v)}`);
+    const bad = v.filter(x => !x || typeof x !== 'object' || Array.isArray(x) || typeof x.q !== 'string' || typeof x.expect !== 'string' || (x.also !== undefined && !Array.isArray(x.also))).length;
+    if (bad) throw new Error(`${file}: ${plural(bad, 'item')} not of the form { q: text, expect: text, also: [list] }`);
+    return v; };
   const om = rd('oos_multi.json'), kind = k => om.filter(x => x.kind === k);
   // an item of a kind this script does not score would vanish from every total: say so (counts and kinds only, never a question)
   const odd = om.filter(x => !KINDS.includes(x.kind));
-  if (odd.length) throw new Error(`${path.join(dir, 'oos_multi.json')}: ${odd.length} item${odd.length === 1 ? '' : 's'} of an unknown kind (${[...new Set(odd.map(x => String(x.kind)))].join(', ')}); the kinds are ${KINDS.join(', ')}`);
+  if (odd.length) throw new Error(`${path.join(dir, 'oos_multi.json')}: ${plural(odd.length, 'item')} of an unknown kind (${[...new Set(odd.map(x => safe(x.kind)))].join(', ')}); the kinds are ${KINDS.join(', ')}`);
   return { recruiter: rd('recruiter.json'), engineer: rd('engineer.json'), messy: rd('messy.json'),
     oos: kind('oos'), multi: kind('multi'), inject: kind('inject'), topic: kind('topic') };
 }
@@ -180,7 +192,9 @@ export function overlaps(S, sets, other = null) {
 // What KB_SCORE must hold. The top level is `r`, the score of the run every visitor loads (the page's own seed), on a blind
 // test with r.n answerable and r.oos refusable questions; avg is the mean of N random starts, that run included.
 // The three shares are rounded so that they still add up to 100: right and wrong to the nearest point, the rest is "unsure".
-// A share rounds as the script prints it: 322/560 is 57.49999999999999 in floating point and prints "57.5%", so it is 58.
+// A share rounds to the nearest whole number of the exact fraction, and an exact half rounds up even though floating point
+// stores it just under: 322/560 is 57.49999999999999, and it is 58. That is not always the printed share rounded again:
+// 53/560 prints "9.5%" but is 9.46, so it is 9.
 // When both round up with next to nothing unsure (87.5 / 12.5 / 0), the extra point comes off the larger, so unsure is never -1.
 const whole = v => Math.round(+(100 * v).toFixed(6));
 const shares = x => { let right = whole(x.right), wrong = whole(x.wrong); if (right + wrong > 100) right >= wrong ? right-- : wrong--;
@@ -190,7 +204,7 @@ export const expected = (r, avg, N) => { const a = shares(r);
 // The fields of KB_SCORE that are not what was measured, and those nothing measures any more; one inside avg is named "avg.wrong".
 export const drift = (K, want, pre = '') => [...Object.keys(want).flatMap(k => want[k] && typeof want[k] === 'object'
   ? drift((K || {})[k], want[k], pre + k + '.') : (K || {})[k] !== want[k] ? [pre + k] : []),
-  ...Object.keys(K && typeof K === 'object' ? K : {}).filter(k => !(k in want)).map(k => pre + k)];
+  ...Object.keys(K && typeof K === 'object' ? K : {}).filter(k => !Object.hasOwn(want, k)).map(k => pre + k)];   // not "k in want", which would also find constructor or valueOf
 // KB_SCORE as the page writes it, ready to paste.
 export const literal = o => '{ ' + Object.entries(o).map(([k, v]) => `${k}: ${v && typeof v === 'object' ? literal(v) : v}`).join(', ') + ' }';
 // The one answer that quotes the score in words ("is this a real LLM?") speaks as the network on the page, so it must say
@@ -200,11 +214,88 @@ export function quoted(S) {
   return m ? +m[1] : null;
 }
 
+/* ── what README.md says the router measures ── */
+// README.md restates measured numbers: a score table with a 2026.2 column (tools/baseline.mjs measures it) and two 2026.3
+// columns (this script), and sentences under it. Each is read back and compared with a run, so a change that moves a number
+// cannot leave the README quoting the old one. A row or a sentence that is not found is a failure too, not a skipped check.
+// sz holds the blind test's sizes, which three row labels name. A row is a share of its questions unless it has a size:
+// then it is a count, the average's count rounded to the nearest whole one.
+export const SCORE_HEAD = /^\| \| 2026\.2 \| 2026\.3, as loaded \| 2026\.3, average of (\d+) starts \|$/;
+export const scoreRows = sz => [['Right answer', 'right'], ['Wrong answer', 'wrong'], ["Refused, or said it wasn't sure", 'unsure'],
+  [`Refused, of the ${sz.oos} it should refuse`, 'refused'], ['Two-topic questions answered with either topic', 'multi'],
+  [`Prompt injections caught, of ${sz.inject}`, 'inject', sz.inject], [`Injection look-alikes left alone, of ${sz.topic}`, 'topicClear', sz.topic],
+  ['Injection look-alikes answered right', 'topicRight']];
+// right, wrong and unsure round together, as KB_SCORE's do, so the table and the page agree
+const cell = (x, k, size) => x[k] == null ? 'n/a' : size ? String(Math.round(+(x[k] * size).toFixed(6)))
+  : (['right', 'wrong', 'unsure', 'refused'].includes(k) ? shares(x)[k] : whole(x[k])) + '%';
+// cols: [column number (1 is 2026.2, 2 as loaded, 3 the average), its name, what was measured]. runs: the average's start count, if checked.
+// A row under the heading that is not one of scoreRows() is reported too: its numbers would be quoted with nothing behind them.
+export function tableProblems(md, cols, sz, runs = null) {
+  const lines = md.split('\n'), head = lines.findIndex(l => SCORE_HEAD.test(l)), out = [];
+  if (head < 0) return ['README.md has no score table headed "| | 2026.2 | 2026.3, as loaded | 2026.3, average of N starts |"'];
+  const said = +SCORE_HEAD.exec(lines[head])[1];
+  if (runs != null && said !== runs) out.push(`README.md score table: its heading says an average of ${said} starts, this run has ${runs}`);
+  const rows = new Map();
+  for (let i = head + 2; (lines[i] || '').startsWith('|'); i++) { const c = lines[i].split('|').slice(1, -1).map(t => t.trim()); rows.set(c[0], c); }
+  for (const [label, k, size] of scoreRows(sz)) {
+    const row = rows.get(label);
+    if (!row) { out.push(`README.md score table: no row "${label}"`); continue; }
+    for (const [i, name, x] of cols) {
+      const got = (row[i] || '').replace(/^\*\*(.*)\*\*$/, '$1'), want = cell(x, k, size);
+      if (got !== want) out.push(`README.md score table, "${label}", ${name}: says ${got || '(nothing)'}, measured ${want}`);
+    }
+  }
+  const known = new Set(scoreRows(sz).map(r => r[0]));
+  for (const label of rows.keys()) if (!known.has(label)) out.push(`README.md score table: a row no check reads: "${label}"`);
+  return out;
+}
+// claims: [what the sentence says, a pattern for it, a function from the match to [said, measured] pairs]
+export function claimProblems(md, claims) {
+  const out = [];
+  for (const [what, re, pairs] of claims) {
+    const m = re.exec(md);
+    if (!m) { out.push(`README.md: no sentence saying ${what} (${re.source})`); continue; }
+    for (const [said, want] of pairs(m)) if (said !== want) out.push(`README.md, ${what}: says ${said}, measured ${want}`);
+  }
+  return out;
+}
+const pc1 = v => v == null ? 'n/a' : (100 * v).toFixed(1), count = (v, n) => String(Math.round(+(v * n).toFixed(6)));
+// The sentences under the table that restate this script's numbers. m: { r, avg, others, dev: { r, avg } }: the loaded start
+// and the average on the blind test, the blind scores of the other starts, and the same two on the development test.
+export const evalClaims = m => {
+  const lo = k => pc1(Math.min(...m.others.map(x => x[k]))), hi = k => pc1(Math.max(...m.others.map(x => x[k])));
+  return [
+    ['the range of the other starts', /the other seven score (\d+\.\d) to (\d+\.\d)% right and (\d+\.\d) to (\d+\.\d)% wrong/,
+      x => m.others.length ? [[x[1], lo('right')], [x[2], hi('right')], [x[3], lo('wrong')], [x[4], hi('wrong')]]
+        : [[`${x[1]} to ${x[2]}% right`, 'no range: this run has one start, so there are no others']]],
+    ['the development test\'s loaded start and average', /close to the average: (\d+\.\d)% right, against (\d+\.\d)% right and (\d+\.\d)% wrong/,
+      x => [[x[1], pc1(m.dev.r.right)], [x[2], pc1(m.dev.avg.right)], [x[3], pc1(m.dev.avg.wrong)]]],
+    ['the share with no answer', /The (\d+)% that get no answer/, x => [[x[1], String(shares(m.r).unsure)]]],
+    ['how often the right answer is among the buttons', /among the guesses shown as buttons (\d+)% of the time/, x => [[x[1], String(whole(m.avg.offered))]]],
+    ['the injections the rule catches on the blind test', /The rule catches (\d+) of the (\d+) on the blind test\. The (\d+) it misses/,
+      x => [[x[1], count(m.r.inject, m.r.nInject)], [x[2], String(m.r.nInject)], [x[3], String(m.r.nInject - +count(m.r.inject, m.r.nInject))]]],
+    ['the injections the rule catches on the development test', /On the development test the rule catches (\d+) of (\d+)/,
+      x => [[x[1], count(m.dev.r.inject, m.dev.r.nInject)], [x[2], String(m.dev.r.nInject)]]],
+    ['how often questions about rules are answered right', /answered right (\d+)% of the time, against (\d+)% overall\. On (\d+) questions/,
+      x => [[x[1], String(whole(m.r.topicRight))], [x[2], String(shares(m.r).right)], [x[3], String(m.r.nTopic)]]],
+    ['the loaded start on the blind test', /the loaded start scores (\d+\.\d)% right and (\d+\.\d)% wrong/,
+      x => [[x[1], pc1(m.r.right)], [x[2], pc1(m.r.wrong)]]],
+  ];
+};
+// a word claim, checked only where the README makes it
+export const lowestProblem = (md, m) => /happens to be the lowest of the \w+/.test(md) && m.others.some(x => x.right < m.r.right)
+  ? ['README.md says the loaded start is the lowest of the starts on the blind test; another start scores lower'] : [];
+// All of the above for one run of N starts: what --check compares
+export const readmeProblems = (md, m, N) => [
+  ...tableProblems(md, [[2, '2026.3 as loaded', m.r], [3, `2026.3 average of ${N}`, m.avg]], { oos: m.r.oos, inject: m.r.nInject, topic: m.r.nTopic }, N),
+  ...claimProblems(md, evalClaims(m)), ...lowestProblem(md, m)];
+
 /* ── run ── */
-// import.meta.url is the real path; argv[1] may come through a symlink (/tmp on macOS), and then nothing would run. It may also
-// be no file at all (node -e "import(…)" x, or a script on stdin): then this file was imported, and must not throw
-export const startedAs = () => { try { return fs.realpathSync(process.argv[1]); } catch { return null; } };
-if (process.argv[1] && fileURLToPath(import.meta.url) === startedAs()) {
+// Whether this file was started as a script, and not imported. Both sides are compared as real paths: argv[1] may come
+// through a symlink (/tmp on macOS), and under node --preserve-symlinks-main import.meta.url keeps the link too. argv[1] may
+// also be no file at all (node -e "import(…)" x, or a script on stdin): then this file was imported, and must not throw.
+export const isMain = url => { try { return !!process.argv[1] && fs.realpathSync(fileURLToPath(url)) === fs.realpathSync(process.argv[1]); } catch { return false; } };
+if (isMain(import.meta.url)) {
   const opt = options(process.argv.slice(2));
   if (!opt) { console.error(USAGE); process.exit(1); }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), seed0 = defaultSeed(html);
@@ -269,6 +360,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === startedAs()) {
     if (has('check')) fail = true;
   }
   else console.log(`  matches this run of the blind test (the page's own start, and the average of ${N})`);
+  // README.md, under --check: every 2026.3 cell of its score table and the sentences that restate this run
+  if (has('check')) {
+    const file = path.join(ROOT, 'README.md'), m = { ...report.blind, others: runs.blind.slice(1), dev: report.dev };
+    const probs = fs.existsSync(file) ? readmeProblems(fs.readFileSync(file, 'utf8'), m, N) : ['README.md not found next to index.html'];
+    console.log(probs.length ? `\nREADME.md quotes numbers this run does not measure (${probs.length}):` : '\nREADME.md: the score table\'s 2026.3 columns and the sentences that restate them match this run');
+    probs.forEach(l => console.log('  ' + l));
+    if (probs.length) fail = true;
+  }
   const said = quoted(S);
   if (said !== K.wrong) { fail = true; console.log(`  the "is this a real LLM?" answer says it is wrong ${said == null ? '(no number found)' : said + ' times in 100'}; KB_SCORE.wrong is ${K.wrong}. It should read "about ${want.wrong} times in 100 on a blind test".`); }
   process.exit(fail ? 1 : 0);

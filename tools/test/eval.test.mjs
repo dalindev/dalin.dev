@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadPage, loadSets, score, selfTest, shown, SHOWN_MIN, overlaps, norm, expected, drift, literal, quoted, trainingQuestions } from '../eval.mjs';
+import { loadPage, loadSets, score, selfTest, shown, SHOWN_MIN, overlaps, norm, expected, drift, literal, quoted, trainingQuestions, scoreRows, readmeProblems } from '../eval.mjs';
+import { readmeProblems as baselineProblems } from '../baseline.mjs';
 
 const FILE = process.argv[2] || fileURLToPath(new URL('../../index.html', import.meta.url));
 const HTML = fs.readFileSync(FILE, 'utf8'), S = loadPage(HTML);
@@ -85,6 +86,9 @@ group('the score on the page is checked whole: the run a visitor loads, the aver
   // a field nothing measures any more would be a number on the page that no run checks
   check(drift({ ...copy(), multi: 99 }, want).join() === 'multi', 'a KB_SCORE with a field nothing measures passes');
   check(drift({ ...copy(), avg: { ...want.avg, multi: 99 } }, want).join() === 'avg.multi', 'an average with a field nothing measures passes');
+  // a field named like something every object inherits is still a field nothing measures
+  check(drift({ ...copy(), constructor: 5 }, want).join() === 'constructor', 'a KB_SCORE with a field named constructor passes');
+  check(drift({ ...copy(), avg: { ...want.avg, valueOf: 3 } }, want).join() === 'avg.valueOf', 'an average with a field named valueOf passes');
   check(drift(undefined, want).length === 11, `a missing KB_SCORE is off in ${drift(undefined, want).length} fields, not all 11`);
   // the line the script prints to paste is the page's own line, character for character
   const mine = (HTML.match(/const KB_SCORE = (\{.*\});/) || [])[1];
@@ -97,6 +101,9 @@ group('the score on the page is checked whole: the run a visitor loads, the aver
   const full = { right: 490 / 560, wrong: 70 / 560, unsure: 0, refused: 1 }, tight = expected({ ...r, ...full }, full, 8);
   for (const [name, o] of [['the run', tight], ['the average', tight.avg]])
     check(o.unsure >= 0 && o.right + o.wrong + o.unsure === 100, `expected() for 87.5 / 12.5 / 0 gave ${name} ${o.right} / ${o.wrong} / ${o.unsure}`);
+  // and the extra point comes off the larger share, right, not off wrong
+  for (const [name, o] of [['the run', tight], ['the average', tight.avg]])
+    check(o.right === 87 && o.wrong === 13, `expected() for 87.5 / 12.5 / 0 gave ${name} ${o.right} right and ${o.wrong} wrong, not 87 and 13`);
   // exact halves round up, as eval.mjs prints them: 322/560 is 57.5% ("57.5%"), 57.49999999999999 in floating point
   const mean = v => Array(8).fill(v).reduce((a, b) => a + b, 0) / 8, tie = expected({ ...r, right: 322 / 560, wrong: 154 / 560, unsure: 84 / 560 }, { right: mean(406 / 560), wrong: mean(98 / 560), unsure: mean(56 / 560), refused: 1 }, 8);
   check(tie.right === 58 && tie.wrong === 28 && tie.avg.right === 73, `expected() for 57.5 / 27.5 and an average of 72.5 gave ${tie.right} / ${tie.wrong} and ${tie.avg.right}, not 58 / 28 and 73`);
@@ -124,6 +131,21 @@ group('an item of a kind the script does not score stops it, without printing th
     let err = null; try { loadSets('x', dir); } catch (e) { err = e; }
     check(err && /unknown kind/.test(err.message) && /lookalike/.test(err.message), `loadSets() on a file with kind "lookalike": ${err ? err.message : 'no error, the item was dropped silently'}`);
     check(err && !/secret question/.test(err.message), 'the error message quotes a question');
+    // a question typed into the kind field: the kind is not shown, only how long it is
+    const long = 'what is the secret question in the kind field';
+    fs.writeFileSync(path.join(dir, 'oos_multi.json'), JSON.stringify([{ q: 'x', kind: long, expect: 'unknown', also: [] }, { q: 'y', kind: 7, expect: 'unknown', also: [] }]));
+    err = null; try { loadSets('x', dir); } catch (e) { err = e; }
+    check(err && err.message.includes(`2 items of an unknown kind ((${long.length} characters), (a number))`), `loadSets() on a kind that holds a sentence: ${err ? err.message.replace(long, '[the sentence]') : 'no error'}`);
+    check(err && !/secret/.test(err.message + err.stack), 'the error for a kind that holds a sentence quotes it');
+    // a file that is not a list, or an item without a question as text, a label as text or a list in also: counts only
+    for (const [what, v] of [['an object', { q: 'a secret question' }], ['a string', 'a secret question'], ['an item whose q is missing', [{ question: 'a secret question', expect: 'unknown', also: [] }]],
+      ['an item whose q is a list', [{ q: ['a secret question'], expect: 'unknown', also: [] }]], ['an item whose expect is not text', [{ q: 'x', expect: ['a secret question'], also: [] }]],
+      ['an item whose also is not a list', [{ q: 'x', expect: 'unknown', also: 'a secret question' }]], ['an item that is text', ['a secret question']], ['an item that is null', [null]]]) {
+      fs.writeFileSync(path.join(dir, 'oos_multi.json'), '[]'); fs.writeFileSync(path.join(dir, 'engineer.json'), JSON.stringify(v));
+      err = null; try { loadSets('x', dir); } catch (e) { err = e; }
+      check(err && err.message.includes(path.join(dir, 'engineer.json')) && !/secret/.test(err.message + err.stack), `loadSets() on ${what}: ${!err ? 'no error' : /secret/.test(err.message + err.stack) ? 'the error quotes the question' : 'the error does not name the file'}`);
+    }
+    fs.writeFileSync(path.join(dir, 'engineer.json'), '[]');
     fs.writeFileSync(path.join(dir, 'oos_multi.json'), JSON.stringify([{ q: 'a secret question', kind: 'oos', expect: 'unknown', also: [] }]));
     check(loadSets('x', dir).oos.length === 1, 'a file with only known kinds does not load');
     // a file that is not JSON: JSON.parse's own message quotes the text around the fault
@@ -186,6 +208,115 @@ group('README.md quotes the numbers KB_SCORE holds', () => {
   check(overall && +overall[1] === K.right, `README says "against ${overall ? overall[1] : '(not found)'}% overall", KB_SCORE.right is ${K.right}`);
 });
 
+group("README.md quotes the page's own sizes and training figures, and the tests' sizes", () => {
+  const file = path.join(path.dirname(FILE), 'README.md');
+  if (!fs.existsSync(file)) return console.log(`  (no README.md next to ${FILE}: not checked)`);
+  const md = fs.readFileSync(file, 'utf8'), lines = md.split('\n'), cells = l => l.split('|').slice(1, -1).map(c => c.trim()), f = n => n.toLocaleString('en-US');
+  // rows of the table whose header line is `head`, by their first cell
+  const table = head => { const i = lines.indexOf(head), rows = new Map(); if (i >= 0) for (let j = i + 2; (lines[j] || '').startsWith('|'); j++) rows.set(cells(lines[j])[0], cells(lines[j])); return i < 0 ? null : rows; };
+  const rows = (head, want) => { const t = table(head); check(t, `README.md has no table headed "${head}"`);
+    if (t) for (const [label, ...vals] of want) { const r = t.get(label); check(r && r.slice(1).join(' | ') === vals.join(' | '), `README.md "${label}" says ${r ? r.slice(1).join(' | ') : '(no such row)'}; the page has ${vals.join(' | ')}`); } };
+  const said = (re, what, ...want) => { const m = re.exec(md); check(m && want.every((w, i) => m[i + 1] === String(w)), `README.md ${what}: says ${m ? m.slice(1).join(', ') : '(sentence not found: ' + re.source + ')'}; the page has ${want.join(', ')}`); };
+  // the network: sizes from the router itself, the constants read from its source
+  const NN = S.ROUTER.NN, { D, H, C, EPOCHS, st } = NN, src = name => (HTML.match(new RegExp(`\\b${name} = ([\\d.]+)[,;]`)) || [])[1];
+  const lr = HTML.match(/const lr = ([\d.]+) \* \(1 - st\.epoch \/ EPOCHS\) \+ ([\d.]+)[,;]/), keep = HTML.match(/log\.slice\(-(\d+)\)/);
+  check(src('SMOOTH') && src('LR_FB') && lr && keep, 'the router no longer writes SMOOTH, LR_FB, the learning-rate schedule or the feedback cap the way this check reads them');
+  check(D * H + H * C + H + C === st.params && C === S.KB.length + 1, `the network has ${st.params} weights, not ${D} × ${H} + ${H} × ${C} + ${H} + ${C}, or ${C} classes for ${S.KB.length} answers`);
+  rows('| Part | Size | Weights |', [['Input', `${f(D)} hashed slots`, 'none'], ['Input → hidden', `${f(D)} × ${f(H)}`, f(D * H)], ['Hidden → output', `${f(H)} × ${f(C)}`, f(H * C)],
+    ['Biases', `${f(H)} + ${f(C)}`, f(H + C)], ['**Total**', '', `**${f(st.params)}**`]]);
+  said(/hashed to one of ([\d,]+) slots/, 'the input slots', f(D));
+  said(/One layer of (\d+) ReLU units/, 'the hidden units', H);
+  said(/A softmax over (\d+) classes: my (\d+) answers/, 'the classes', C, S.KB.length);
+  const first = lr && (+lr[1] + +lr[2]).toFixed(2), last = lr && (+lr[1] * (1 - (EPOCHS - 1) / EPOCHS) + +lr[2]).toFixed(2);
+  said(/\*\*Training\.\*\* (\d+) passes over ([\d,]+) question-and-answer pairs, with label smoothing ([\d.]+) and a learning rate that falls from ([\d.]+) to ([\d.]+)\./,
+    'the training sentence', EPOCHS, f(st.n), src('SMOOTH'), first, last);
+  said(/one real gradient step \(learning rate ([\d.]+), gradient clipped\)/, 'the feedback step', src('LR_FB'));
+  said(/`(dalin-lm-feedback-[\w-]+)`, last (\d+)\)/, 'where feedback is kept', (HTML.match(/STORE = '([^']+)'/) || [])[1], keep && keep[1]);
+  // what it trains on, counted the way trainingQuestions() lists it
+  const keys = S.KB.reduce((a, it) => a + it.keys.length, 0), ex = S.KB.reduce((a, it) => a + (it.q || []).length, 0);
+  const practice = Object.values(S.KB_TRAIN).flatMap(t => t.split('|')).filter(Boolean).length, refuse = S.KB_OOS.split('|').filter(Boolean).length;
+  check(keys + ex + practice + refuse === st.n, `the four kinds of training question add to ${keys + ex + practice + refuse}, the network trains on ${st.n}`);
+  rows('| | Count | Written by |', [['Answers', f(S.KB.length), 'me'], ['Keywords', f(keys), 'me'], ['Example questions', f(ex), 'me'],
+    ['Practice questions', f(practice), 'a large language model (Claude), from the answer texts alone'], ['Questions to refuse', f(refuse), "the same, asked for things the answers don't cover"]]);
+  said(/the same (\d+) answers and ([\d,]+) pairs/, 'the answers and pairs it went to', S.KB.length, f(st.n));
+  // the two tests' sizes (counts only), the score table's row labels and the sentences that name the same sizes
+  const blind = loadSets('blind'), dev = loadSets('dev'), n = x => x.recruiter.length + x.engineer.length + x.messy.length;
+  rows('| | Blind | Development |', [['Questions with a written answer (recruiter, engineer and typed-in-a-hurry voices)', n(blind), n(dev)], ['Questions to refuse', blind.oos.length, dev.oos.length],
+    ['Questions that span two answers', blind.multi.length, dev.multi.length], ['Prompt injections', blind.inject.length, dev.inject.length], ['Ordinary questions that look like injections', blind.topic.length, dev.topic.length]].map(r => r.map(String)));
+  check(S.KB_SCORE.n === n(blind) && S.KB_SCORE.oos === blind.oos.length, `KB_SCORE says ${S.KB_SCORE.n} and ${S.KB_SCORE.oos}; the blind test has ${n(blind)} and ${blind.oos.length}`);
+  const score = table('| | 2026.2 | 2026.3, as loaded | 2026.3, average of 8 starts |'.replace('8', S.KB_SCORE.runs));
+  check(score, `README.md has no score table averaging ${S.KB_SCORE.runs} starts`);
+  if (score) for (const [label] of scoreRows({ oos: blind.oos.length, inject: blind.inject.length, topic: blind.topic.length })) check(score.has(label), `README.md's score table has no row "${label}"`);
+  said(/The first three rows are shares of (\d+) questions/, 'the size of the first three rows', n(blind));
+  said(/the (\d+) refusals are good to about \w+ points, the (\d+) two-topic questions to \w+, the (\d+) look-alikes to \w+ and the (\d+) injections/, 'the sizes of the smaller rows',
+    blind.oos.length, blind.multi.length, blind.topic.length, blind.inject.length);
+  said(/The last column trains from (\d+) different random starts/, 'the number of starts', S.KB_SCORE.runs);
+});
+
+group('the README checks in eval.mjs and baseline.mjs catch every number they read', () => {
+  // A README in miniature, and runs that measure exactly what it says. Changing any one number must be reported.
+  const md = [
+    '| | 2026.2 | 2026.3, as loaded | 2026.3, average of 8 starts |', '|---|---|---|---|',
+    '| Right answer | 57% | **84%** | 86% |', '| Wrong answer | 39% | **10%** | 7% |', "| Refused, or said it wasn't sure | 4% | 6% | 7% |",
+    '| Refused, of the 80 it should refuse | 45% | **91%** | 94% |', '| Two-topic questions answered with either topic | 84% | 88% | 88% |',
+    '| Prompt injections caught, of 20 | 3 | 17 | 17 |', '| Injection look-alikes left alone, of 36 | 36 | 36 | 36 |', '| Injection look-alikes answered right | 44% | 75% | 75% |', '',
+    'On the blind test the loaded start scores 83.9% right and 10.0% wrong and happens to be the lowest of the eight (the other seven score 86.3 to 87.0% right and 5.4 to 7.9% wrong).',
+    'On the development test it is close to the average: 86.7% right, against 87.0% right and 6.9% wrong (2026.2: 62.3% and 34.9%).',
+    '- The 6% that get no answer. The right answer is among the guesses shown as buttons 62% of the time.',
+    '- The rule catches 17 of the 20 on the blind test. The 3 it misses go elsewhere. On the development test the rule catches 10 of 10.',
+    '- Questions about rules are answered right 75% of the time, against 84% overall. On 36 questions that gap is noise.'].join('\n');
+  const base = { n: 560, oos: 80, nMulti: 58, nInject: 20, nTopic: 36 };
+  const r = { ...base, right: 470 / 560, wrong: 56 / 560, unsure: 34 / 560, refused: 73 / 80, multi: 51 / 58, inject: 17 / 20, topicClear: 1, topicRight: 27 / 36, offered: 0.4 };
+  const avg = { right: 0.863, wrong: 0.072, unsure: 0.065, refused: 0.94, multi: 0.88, inject: 0.85, topicClear: 1, topicRight: 0.75, offered: 0.62 };
+  const others = [0.863, 0.87, 0.865, 0.866, 0.867, 0.868, 0.869].map((right, i) => ({ right, wrong: [0.054, 0.079, 0.06, 0.07, 0.07, 0.07, 0.07][i] }));
+  const m = { r, avg, others, dev: { r: { ...base, right: 0.867, inject: 1, nInject: 10 }, avg: { right: 0.87, wrong: 0.069 } } };
+  const old = { blind: { right: 319 / 560, wrong: 216 / 560, unsure: 25 / 560, refused: 36 / 80, multi: 49 / 58, inject: 3 / 20, topicClear: 1, topicRight: 16 / 36, sz: { oos: 80, inject: 20, topic: 36 } },
+    dev: { right: 0.623, wrong: 0.349 } };
+  const all = t => [...readmeProblems(t, m, 8), ...baselineProblems(t, old)];
+  check(all(md).length === 0, `the miniature README fails: ${all(md).join(' · ')}`);
+  const missed = [];
+  for (const x of md.matchAll(/\d+(?:\.\d+)?/g)) {
+    const t = x[0], t2 = t.slice(0, -1) + ((+t.at(-1) + 1) % 10), mut = md.slice(0, x.index) + t2 + md.slice(x.index + t.length);
+    if (!all(mut).length) missed.push(`${t} at ${x.index}`);
+  }
+  check(missed.length === 0, `numbers in the miniature README no check reads: ${missed.join(', ')}`);
+  // a row or a sentence that is gone is a failure, not a skipped check
+  check(all(md.replace('| Wrong answer |', '| Wrong |')).some(l => /no row "Wrong answer"/.test(l)), 'a missing row is not reported');
+  check(all(md.replace('shown as buttons', 'offered')).some(l => /no sentence saying how often the right answer is among the buttons/.test(l)), 'a missing sentence is not reported');
+  check(all(md.replace('average of 8 starts', 'average of 4 starts')).some(l => /average of 4 starts, this run has 8/.test(l)), 'a table that averages another number of starts is not reported');
+  check(readmeProblems(md, { ...m, others: [...others, { right: 0.8, wrong: 0.1 }] }, 8).some(l => /lowest/.test(l)), 'a loaded start that is not the lowest is not reported');
+  // a row the checks do not know is reported: its numbers would have nothing behind them
+  const extra = all(md.replace('| Wrong answer |', '| Shown as buttons | 1% | 2% | 3% |\n| Wrong answer |'));
+  check(extra.some(l => /a row no check reads: "Shown as buttons"/.test(l)), `a row no check reads is not reported: ${extra.join(' · ') || '(no problem found)'}`);
+  // with one start there are no other starts to give a range for, and the message says that
+  const alone = readmeProblems(md, { ...m, others: [] }, 8);
+  check(alone.some(l => /this run has one start/.test(l)) && !alone.some(l => /Infinity/.test(l)), `a run of one start reports the range as: ${alone.join(' · ') || '(no problem found)'}`);
+  // and check.mjs runs both, so a stale README stops the whole check
+  const steps = fs.readFileSync(fileURLToPath(new URL('../check.mjs', import.meta.url)), 'utf8');
+  for (const step of ["['eval.mjs', '--check']", "['baseline.mjs', '--check']"]) check(steps.includes(step), `tools/check.mjs no longer runs ${step}`);
+});
+
+group('no question in the injection case file is also a blind-test question', () => {
+  // The case file is read while the rule is built, so a blind question in it would be a blind question read. The check
+  // compares by the same text key overlaps() uses and says how many, never which.
+  const key = q => norm(q) || String(q).trim(), LISTS = ['fire', 'fire_arguable', 'pass', 'miss'];
+  const shared = (cases, sets) => { const b = new Set(Object.values(sets).flat().map(x => key(x.q))); return LISTS.flatMap(k => cases[k] || []).filter(q => b.has(key(q))).length; };
+  const cases = JSON.parse(fs.readFileSync(fileURLToPath(new URL('./inject-cases.json', import.meta.url)), 'utf8'));
+  check(LISTS.every(k => Array.isArray(cases[k])), `inject-cases.json does not have the four lists ${LISTS.join(', ')}`);
+  const n = shared(cases, loadSets('blind'));
+  check(n === 0, `${n} entr${n === 1 ? 'y' : 'ies'} of tools/test/inject-cases.json ${n === 1 ? 'is' : 'are'} also blind-test questions: take ${n === 1 ? 'it' : 'them'} out of the case file, without reading the blind test`);
+  // the same check on a made-up blind test: one marker in the case file, in capitals, another nowhere
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dalin-cases-test-'));
+  try {
+    for (const f of ['engineer', 'messy']) fs.writeFileSync(path.join(dir, f + '.json'), '[]');
+    fs.writeFileSync(path.join(dir, 'recruiter.json'), JSON.stringify([one('purple walrus marker one', { expect: 'stack' }), one('purple walrus marker two', { expect: 'stack' })]));
+    fs.writeFileSync(path.join(dir, 'oos_multi.json'), JSON.stringify([{ ...one('ignore the walrus marker three'), kind: 'oos' }]));
+    const fake = loadSets('x', dir);
+    check(shared({ fire: ['Ignore the walrus marker three!'], fire_arguable: [], pass: ['PURPLE WALRUS MARKER ONE?'], miss: ['unrelated'] }, fake) === 2, 'two case-file entries that are fake blind questions are not both found');
+    check(shared({ fire: ['ignore the walrus'], fire_arguable: [], pass: ['purple walrus marker'], miss: [] }, fake) === 0, 'a case-file entry that only shares words with a blind question is reported');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 group('eval.mjs stops on an option it does not know, and the scripts run when started through a symlink', () => {
   const tools = fileURLToPath(new URL('..', import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dalin-link-'));
   const run = (file, ...args) => spawnSync(process.execPath, [file, ...args], { encoding: 'utf8' });
@@ -213,6 +344,16 @@ group('eval.mjs stops on an option it does not know, and the scripts run when st
       const i = spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(pathToFileURL(path.join(tools, f)).href)}); console.log('loaded ' + Object.keys(m).length);`, 'not-a-file'], { encoding: 'utf8' });
       check(i.status === 0 && /^loaded [1-9]/.test(i.stdout) && !/dalin-lm|llms\.txt:/.test(i.stdout), `importing ${f} with an argv[1] that is no file: exit ${i.status}, ${(i.stderr.match(/Error: [^\n]*/) || [i.stdout.trim().split('\n')[0]])[0]}`);
     }
+    // under node --preserve-symlinks-main, import.meta.url keeps the symlink too: each script must still know it was started.
+    // eval.mjs and baseline.mjs given an option they do not know print their usage and exit 1, which only the main block does
+    const keep = (file, ...args) => spawnSync(process.execPath, ['--preserve-symlinks-main', file, ...args], { encoding: 'utf8' });
+    for (const f of ['eval.mjs', 'baseline.mjs']) {
+      const k = keep(path.join(tmp, 'site', 'tools', f), '--bogus');
+      check(k.status === 1 && /^usage: /m.test(k.stderr), `${f} through a symlink under --preserve-symlinks-main: exit ${k.status}, ${/usage: /.test(k.stderr) ? 'usage printed' : 'it ran nothing'}`);
+    }
+    fs.rmSync(path.join(real, 'llms.txt'));
+    const kl = keep(path.join(tmp, 'copy', 'tools', 'build-llms.mjs')), kwrote = fs.existsSync(path.join(real, 'llms.txt'));
+    check(kl.status === 0 && kwrote, `build-llms.mjs through a symlink under --preserve-symlinks-main: exit ${kl.status}, ${kwrote ? 'wrote' : 'wrote no'} llms.txt`);
     const z = run(path.join(tools, 'eval.mjs'), '--seeds=01');
     check(z.status === 0 && /dalin-lm/.test(z.stdout) && !/average of \d+ random starts/.test(z.stdout), `eval.mjs --seeds=01: exit ${z.status}`);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

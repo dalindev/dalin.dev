@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, loadData } from '../build-llms.mjs';
+import { build, loadData, onPage, QA_NOTE } from '../build-llms.mjs';
 const FILE = process.argv[2] || fileURLToPath(new URL('../../index.html', import.meta.url));   // node tools/test/head.test.mjs [index.html]
 const html = fs.readFileSync(FILE, 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
@@ -104,7 +104,27 @@ for (const r of S.ROLES) { assert.ok(txt.includes(`### ${r.name} · ${r.title}`)
 for (const p of S.PROJECTS) { assert.ok(txt.includes(`### ${p.name}`) && txt.includes(p.desc), p.id); if (p.url) assert.ok(txt.includes(p.url)); }
 for (const s of S.SKILLS) assert.ok(txt.includes(`**${s.name}**: ${s.ev}`), s.id);
 assert.ok(!/\]\(#/.test(txt), 'llms.txt keeps an in-page link such as (#how), which goes nowhere in the text file');
-for (const k of S.KB) assert.ok(txt.includes(k.a.replace(/\]\(#/g, '](https://dalin.dev/#')), k.id);
+for (const k of S.KB) assert.ok(txt.includes(onPage(k.a)), k.id);
+// the answers are written for the page; in the text file nothing is "below" them, and every link has to work from elsewhere
+const qa = txt.slice(txt.indexOf('\n## Questions and answers\n'));
+assert.ok(qa.length > 1 && txt.includes('\n## Questions and answers\n'), 'llms.txt has no "## Questions and answers" section');
+const BELOW = / (?:below|further down)\b/i, below = qa.split('\n').filter(l => BELOW.test(l)).length;
+assert.equal(below, 0, `${below} answers in llms.txt point at something "below", which the text file does not have: add the phrase to onPage() in tools/build-llms.mjs`);
+assert.ok(BELOW.test('See Below.') && BELOW.test('see further down.') && !BELOW.test('the office on the page'), 'the "below" check no longer reads a capital or "further down"');
+// they speak to a visitor of the page, and in some of them "I" is the model: the section says so before its first answer
+assert.ok(qa.startsWith(`\n## Questions and answers\n\n${QA_NOTE}\n\n### `), 'llms.txt no longer says how to read the answers, right under "## Questions and answers"');
+for (const w of ['"this page"', '"here"', '"your browser"', '"I" is the model', 'https://dalin.dev']) assert.ok(QA_NOTE.includes(w), `the note above the answers in llms.txt no longer explains ${w}`);
+const speaks = S.KB.filter(k => /\bDalin(?:'s)?\b/.test(k.a) && /\bI(?:'m|'d|'ve)?\b/.test(k.a) && !/\bI'm Dalin\b/.test(k.a)).length;
+assert.ok(speaks >= 3 && /\bthis page\b/.test(qa.slice(QA_NOTE.length + 30)), `the note above the answers explains "I" and "this page", but ${speaks} answers speak as the model and name Dalin: is it still needed?`);
+const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1])), anchors = [...txt.matchAll(/https:\/\/dalin\.dev\/#([\w-]*)/g)].map(m => m[1]);
+assert.ok(anchors.length >= 5, `llms.txt links to ${anchors.length} places on the page`);
+assert.deepEqual(anchors.filter(a => !ids.has(a)), [], 'llms.txt links to a part of the page that has no such id');
+assert.deepEqual([...txt.matchAll(/\]\(([^)]*)\)/g)].map(m => m[1]).filter(u => !/^(https?:|mailto:)/.test(u)), [], 'llms.txt keeps a link that only works from the page');
+for (const [, sec] of qa.matchAll(/\bthe (\w+) section above\b/gi)) assert.ok(txt.indexOf(`\n## ${sec}\n`) >= 0 && txt.indexOf(`\n## ${sec}\n`) < txt.indexOf('\n## Questions and answers\n'), `an answer points at the ${sec} section above, and llms.txt has none there`);
+// onPage() on its own: each kind of link and each place it knows
+assert.equal(onPage('[a](#how) [b](cv.pdf) [c](/x) [d](https://e.org) [f](mailto:g@h.i)'), '[a](https://dalin.dev/#how) [b](https://dalin.dev/cv.pdf) [c](https://dalin.dev/x) [d](https://e.org) [f](mailto:g@h.i)');
+assert.equal(onPage('See the office below. The knowledge map below has it. The 👍 button below. The Experience section below.'),
+  'See the office on the page (https://dalin.dev/#office). The knowledge map on the page (https://dalin.dev/#map) has it. The 👍 button on the page (https://dalin.dev/#ask). The Experience section above.');
 assert.ok(txt.includes('[Composable UI](https://composable.com/composable-ui)'), 'markdown links kept');
 for (const c of ['linkedin.com/in/dalinhuang', 'github.com/dalindev', 'dhuan023@gmail.com', 'Dalin_Huang_Resume_2026.pdf']) assert.ok(txt.includes(c), c);
 // re-reads fresh data: a changed answer shows up without touching the script
@@ -115,8 +135,15 @@ const TOOLS = fileURLToPath(new URL('..', import.meta.url));
 const code = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (/-test$/.test(e.name) ? [] : code(path.join(dir, e.name)))   // the question sets are data, and one stays unread
   : /\.[cm]?js$/.test(e.name) ? [path.join(dir, e.name)] : []);
 const srcs = code(TOOLS);
-// any read of a pathname counts, in one expression or two (const u = new URL(…); u.pathname). Comments and this check's own pattern do not
-const reads = new RegExp('[\\w)\\]]\\.path' + 'name\\b'), noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
-assert.deepEqual(srcs.filter(f => reads.test(noComments(fs.readFileSync(f, 'utf8')))).map(f => path.relative(TOOLS, f)), [], 'a file path built from the pathname of a URL: use fileURLToPath');
+// any read of a pathname counts: in one expression or two (const u = new URL(…); u.pathname), by its name in brackets, or taken
+// apart (const { pathname } = new URL(…), also nested, in a parameter list or in a for…of). Comments and this check's own patterns do not
+const P = 'path' + 'name', reads = [new RegExp('[\\w)\\]]\\.' + P + '\\b'), new RegExp('\\[\\s*[\'"`]' + P + '[\'"`]\\s*\\]'),
+  new RegExp('\\{[^{}]*\\b' + P + '\\b[^{}]*\\}(?:\\s*\\})*\\s*(?:=[^=>]|\\)\\s*(?:=>|\\{)|of\\b)')];
+const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1'), readsPath = s => reads.some(re => re.test(noComments(s)));
+for (const [src, want] of [[`const p = new URL(x).${P};`, true], [`const u = new URL(x);\nfs.readFileSync(u.${P});`, true], [`const { ${P} } = new URL(x);`, true],
+  [`const { href, ${P}: p } = u;`, true], [`let {${P}}=new URL(x)`, true], [`const p = u["${P}"];`, true], [`const p = new URL(x)[ '${P}' ];`, true], [`urls.map(({ ${P} }) => 1);`, true], [`for (const { ${P} } of urls) f();`, true],
+  [`const { a: { ${P} } } = o;`, true], [`function f({ ${P} }) { }`, true], [`const p = fileURLToPath(new URL(x));`, false], [`// u.${P}\nconst a = 1;`, false], [`const o = { ${P} };`, false]])
+  assert.equal(readsPath(src), want, `the file-path check ${want ? 'misses' : 'flags'}: ${src}`);
+assert.deepEqual(srcs.filter(f => readsPath(fs.readFileSync(f, 'utf8'))).map(f => path.relative(TOOLS, f)), [], 'a file path built from the pathname of a URL: use fileURLToPath');
 console.log(`ok  file paths: none of ${srcs.length} scripts under tools/ builds a file path from the pathname of a URL`);
 console.log(`ok  llms.txt: ${S.ROLES.length} roles, ${S.PROJECTS.length} projects, ${S.SKILLS.length} skills, ${S.KB.length} answers; regenerates from fresh data`);
