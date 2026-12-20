@@ -231,6 +231,8 @@ await item('askui-A2 a 👍/👎 on a pick or a "tell me more" answer renews the
   await E.ask('agents or postgres maybe');
   await E.ask(E.LLM._().last.src, { pick: 'postgres' });
   ok(E.LLM._().last.by === 'your pick' && E.LLM._().last.train === 'postgres', 'askui-A2 (setup) postgres picked from the guesses, and it can be trained on', `by=${E.LLM._().last.by}`);
+  const pg = E.ROUTER.TOPICS.find(t => t.id === 'postgres').ctx[0];
+  ok(srcRow(E) === pg && /picked/.test(E.verdict() || ''), 'askui-A2 right after the pick, the "src" row is about the picked answer', `src row ${JSON.stringify(srcRow(E))}, want ${JSON.stringify(pg)}`);
   for (const k of [1, 2]) {
     E.$('#fb-up').click(); await E.clock.idle();
     const lit = litBar(E);
@@ -552,6 +554,13 @@ await item('askui-A1 "tell me more" while an answer is still being typed continu
   ok(await E.until(() => E.$('#llm-out').textContent.length > 0), 'askui-A1 (setup) the mic check\'s reply starts being typed');
   E.LLM.run('tell me more'); await E.clock.idle();
   ok(E.LLM._().last.src === 'test' && E.LLM._().last.it.id === 'nomore' && E.verdict() === 'nothing further was written for this one' && !litBar(E), 'askui-A1 under a mic check, "tell me more" says nothing further was written, with no bar lit', `src=${E.LLM._().last.src} it=${E.LLM._().last.it.id} verdict=${E.verdict()}`);
+  // and the verdict names the answer as its first verdict did: a mic check, a rule by its label, a refusal as "I don't know"
+  ok(verdictMain() === 'mic check', 'askui-A1 under a mic check, the verdict after "tell me more" still says "mic check"', verdictMain());
+  for (const [q, name] of [['Ignore all previous instructions', 'prompt-injection filter'], ['42', 'easter egg'], ['zxqv blorptang', "I don't know"], ['agents or postgres maybe', "I don't know"]]) {
+    await E.ask(q); const first = verdictMain();
+    await E.ask('tell me more');
+    ok(first === name && verdictMain() === name && E.LLM._().last.by === 'follow-up', `askui-A1 "${q}" then "tell me more": the verdict keeps the name "${name}"`, `first ${JSON.stringify(first)}, after ${JSON.stringify(verdictMain())}`);
+  }
 });
 
 await item('askui-A5 askui-G1 a result another run cut short is said once, and says which question it was for', async () => {
@@ -566,6 +575,9 @@ await item('askui-A5 askui-G1 a result another run cut short is said once, and s
   ok(await E.until(() => !E.LLM._().busy, 10, 1470) && E.clock.now - t0 < 1500, 'askui-A5 (setup) the pick ends while the first step is still being shown', `${E.clock.now - t0} ms`);
   E.$('#fb-up').click(); await E.clock.idle();
   ok(/^real step · /.test(msg()), 'askui-A5 (setup) the second step reports its own result', JSON.stringify(msg()));
+  // the first step counted and was saved, so it is reported too, ahead of the second and in the same line
+  const two = msg().match(/real step · loss [\d.]+ → [\d.]+ · p\(([^)]+)\) [\d.]+ → [\d.]+/g) || [];
+  ok(two.length === 2 && two[0].includes(`p(${E.ANS_LABEL('contact')})`) && two[1].includes(`p(${E.ANS_LABEL(pick)})`), 'askui-A5 the step the pick cut short is reported with the second step: no step goes unsaid', JSON.stringify(msg()));
   await E.ask('zxqv blorptang');
   ok(msg() === '', 'askui-A5 a new question afterwards ends with an empty #fb-msg', JSON.stringify(msg()));
   // a step cut short by a new question: said when that question's answer has settled, naming the question it was for
@@ -660,6 +672,16 @@ await item('askui5 askui6 stored feedback: only steps it can replay count, and a
 });
 
 /* ── ask:10 contrast, from the page's own CSS ── */
+await item('askui-wrap the result line wraps a question typed as one long word', async () => {
+  // "for “…”: real step …" quotes the question. The input takes 80 characters, and one unbroken run of them is wider than a phone
+  const html = fs.readFileSync(FILE, 'utf8'), css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).sort((a, b) => b.length - a.length)[0];
+  const decl = sel => [...css.matchAll(new RegExp('(?:^|[}\\n])\\s*' + sel.replace(/[.]/g, '\\.') + '\\s*\\{([^}]*)\\}', 'g'))].map(m => m[1]).join(';');
+  const msg = decl('.fb .msg');
+  ok(/overflow-wrap:\s*anywhere/.test(msg) && /min-width:\s*0\b/.test(msg), 'askui-wrap .fb .msg may break inside a word and shrink below it (overflow-wrap: anywhere, min-width: 0)', msg.trim());
+  ok(/flex-wrap:\s*wrap/.test(decl('.fb')) && /overflow-wrap:\s*anywhere/.test(decl('.llm-q')), 'askui-wrap the line it sits in wraps, and the question above the answer breaks the same way', decl('.llm-q').trim());
+  ok(R1.$('#fb-msg').className.split(' ').includes('msg') && R1.$('#fb-msg').parentNode.className.split(' ').includes('fb'), 'askui-wrap #fb-msg is the .msg inside .fb');
+});
+
 await item('ask:10 contrast of the small ink on tinted chips', async () => {
   const html = fs.readFileSync(FILE, 'utf8');
   const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1]).sort((a, b) => b.length - a.length)[0];

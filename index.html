@@ -474,7 +474,7 @@
     .fb button:hover:not(:disabled) { border-color: var(--accent-hot); color: #fbcfe8; box-shadow: 0 0 0.625rem rgba(244,114,182,.35); }
     .fb button:disabled { opacity: 0.35; cursor: default; }
     .fb { flex-wrap: wrap; justify-content: flex-end; }
-    .fb .msg { color: #f9a8d4; }
+    .fb .msg { color: #f9a8d4; min-width: 0; overflow-wrap: anywhere; }   /* a question quoted in it may be one long word */
 
     @media (max-width: 860px) {
       .llm-main { grid-template-columns: 1fr; grid-template-areas: "chat" "foot" "right"; grid-template-rows: auto; }   /* narrow: feedback stays right under the answer */
@@ -3302,7 +3302,10 @@
         const shown = Lst.it.base || Lst.it;
         decList.innerHTML = ''; decisionRows(d2, Lst.src, own(Lst) ? shown : d2.it, shown).forEach(r => { const el = rowEl(r); el.classList.add('show'); decList.appendChild(el); });
         if (Lst.by === 'your pick') setVerdict(L(Lst.it.id), "you picked it from the network's guesses · 👍 teaches it this for your question");
-        else if (Lst.by === 'follow-up') setVerdict(L(Lst.it.base.id), Lst.it.id === 'nomore' ? 'nothing further was written for this one' : 'the second part of the same answer');
+        else if (Lst.by === 'follow-up') {   // named as the first verdict named it: a rule by its label, a refusal as "I don't know"
+          const b = Lst.it.base, no = b.id === 'unknown';
+          setVerdict(d2.special ? d2.special.label : !no ? L(b.id) : d2.by === 'mic check' ? 'mic check' : "I don't know", Lst.it.id === 'nomore' ? 'nothing further was written for this one' : 'the second part of the same answer', no);
+        }
       }
       function redecide(Lst, note, keep) {   // keep: the class to leave lit, when the answer on screen is not the network's to change
         const d2 = ROUTER.decide(Lst.src), snap = NN.explain(Lst.src);
@@ -3346,9 +3349,12 @@
         // another question started meanwhile: the step itself still counted. That run owns busy and the panels, so the step is reported
         // when it ends (or now, if it already has)
         if (id !== runId) { stepNote = { text: said + keptWhere(), src: Lst.src }; if (!busy) showParked(); return; }
-        stepNote = null;   // this step's own result is the news: one parked by an earlier step must not turn up later
+        // a step that a run cut short may still be waiting (this step began before it could be said): it is said first, here,
+        // and not under some later question
+        const prev = stepNote ? (stepNote.src === Lst.src ? stepNote.text : `for “${stepNote.src}”: ${stepNote.text}`) + ' · ' : '';
+        stepNote = null;
         const d2 = ROUTER.decide(Lst.src);
-        fbMsg.textContent = said + nowSays(Lst, d2) + keptWhere();
+        fbMsg.textContent = prev + said + nowSays(Lst, d2) + keptWhere();
         showRows(Lst, d2);
         stageLearn('done'); setBadge('', 'WEIGHTS UPDATED');
         tag2.textContent = stepsTag(); renewP(Lst, d2.nn.p, Lst.pickC);   // lit: the bars set above always include the answer on screen, and light it
