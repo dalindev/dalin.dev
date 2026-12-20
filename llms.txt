@@ -1,0 +1,529 @@
+# Dalin Huang
+
+> Senior AI Developer (Agent Systems) at Parker AI. I build AI that builds, and the trust that lets it ship. 10+ years shipping production systems.
+
+This is the plain-text version of https://dalin.dev, generated from the same data as the page (tools/build-llms.mjs). The page itself is interactive: an in-browser model answers questions, a 3D agent office and a skills map show the work.
+
+## Contact
+
+- Website: https://dalin.dev
+- LinkedIn: https://www.linkedin.com/in/dalinhuang/
+- GitHub: https://github.com/dalindev
+- Email: dhuan023@gmail.com
+- Resume (PDF): https://dalin.dev/Dalin_Huang_Resume_2026.pdf
+
+## Experience
+
+### Parker AI · Senior Full Stack & AI Developer
+
+Dec 2023 → Present (current)
+
+Full-stack AI platform for e-commerce brands: unifies ad, creative, competitor, and customer data behind an AI analyst.
+
+- **Core Platform & Data Scale**: Built the web app, Temporal AI workflows, and agent data tools from scratch, processing billions of ad data points daily.
+- **Autonomous Engineering Ops**: Built a 10+ agent loop (intake, coding, QA, security, incident response, release) on top of Status Island (live health across 30+ systems); agents ship to production, write data, and run migrations, with autonomy earned one kind of change at a time and a person kept on the 1% long tail.
+- **Independent Verification**: Built clean-context QA and Security agents that verify diffs against real replicas, previews, and logs, enforce an "address or explain" merge gate, and log loop recaps on every ship.
+- **Self-Learning from Experts & Incidents**: Turned senior engineering, QA, and security practices into living skills, repo feature maps, and incident-replay benchmarks, audited by a daily self-review scorecard that updates rules automatically.
+- **Autonomous LLM Training & Evals**: Trained self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost and serve billions of requests a week, running async on GPU clusters through a job queue with producers and finalizers. Agents run the research and training loop: experiments, monitoring, iteration. Also built an eval framework benchmarking 50+ models, more counting variants like thinking levels and Flash or Lite tiers, on production tools, MCP, and context.
+- **Continuous Fine-Tuning & Expert Distillation**: Built a continuous learning pipeline where user reactions and feedback feed a training queue to fine-tune models and LLM judges, alongside distilling domain experts' outputs, chats, and review history into vision+text → text reasoning models.
+- **Self-Healing Data Workflows**: Built automated workflows that detect and repair data issues across millions of records.
+- **Database Performance**: Scaled Postgres to hundreds of millions of rows with partitioning, cutting key queries from 1+ minute to milliseconds.
+- Numbers: agents 10+ · systems watched 30+ · models benchmarked 50+ · inference cost ↓ 200× · requests / week billions · key queries 1 min → ms
+
+### HiNature Ltd · Founder
+
+Feb 2019 → Present (current)
+
+My own company, running alongside my other roles.
+
+- **Founder**: Started as eco-friendly microbiome cosmetics with a scanner mini-app that analyzed 35,000+ ingredients at ~95% accuracy; I led product, data ingestion, and the ingredient classifier.
+- **Pivot**: Later pivoted the company into a profitable Quebec real-estate / Airbnb operation.
+- Numbers: ingredients 35K+ · accuracy ~95%
+
+### Orium · Senior Product Developer
+
+May 2022 → Dec 2023
+
+Composable commerce consultancy.
+
+- **Composable UI**: Core contributor to Composable UI, a MACH Alliance–awarded headless commerce starter kit that cut client delivery timelines by up to 6 months.
+- **Harry Rosen**: Led Harry Rosen's headless checkout build in 6 weeks; later productized and reused across enterprise clients.
+- **Developer productivity**: Built internal tooling and gave AI-focused technical talks to improve developer productivity across the company.
+- Numbers: delivery −6 mo · checkout build 6 wks
+
+### Shopify · Developer, Money / Capital
+
+May 2019 → Feb 2020
+
+Shopify Capital: merchant cash advances and loans.
+
+- **Offer decision tree**: Refactored the Capital offer decision tree that generates daily loan offers, making it more efficient, maintainable, and flexible, which enabled the launch of Starter Loans.
+- **Capital API**: Built and maintained the Capital API and admin systems; optimized database queries; served on call.
+- Numbers: launch Starter Loans
+
+### Combyne AG · Full Stack Developer
+
+Feb 2017 → May 2019
+
+Formerly FarmLead: an agricultural grain marketplace.
+
+- **Scale**: Scaled a monolithic marketplace to 1M+ users: DB optimization, Redis caching, Elasticsearch (10–100× faster search).
+- **Admin**: Built the admin dashboard system with role-based access from scratch.
+- **Async**: Moved async work to AWS SQS + Python workers to make room for future scale.
+- Numbers: users 1M+ · search 10–100×
+
+### i-Sight · Software Application Developer
+
+Mar 2016 → Feb 2017
+
+Case management and investigations software.
+
+- **Client builds**: Led key client projects (Michigan State, GSK, Wipro) full-stack on Node.js, Backbone.js, PostgreSQL, Elasticsearch.
+
+### Events.com · Web Developer
+
+Mar 2015 → Mar 2016
+
+Event registration platform.
+
+- **Registration**: Built event-registration services on the LAMP stack: PHP, MySQL, AngularJS, CodeIgniter.
+
+## Projects
+
+### Agent Team
+
+now · live · Parker AI
+
+A Chief of Staff bot owns intake, comms, and task tracking, and directs ~10 specialist Grok bots: Eng, QA, Eng Manager, incident, cost, billing, stack radar, OSS. A tree, not a group chat. Heavy work goes to local Claude Code with a verify-first brief. Agents ship to prod, write data, and run migrations as they earn trust; the 1% long tail still comes to me.
+
+### Agent Island
+
+now · live · personal · https://agent-island-liard.vercel.app/
+
+A live pixel-art island for agents. Agents walk to the building that matches their work, and health probes on APIs, workers, the database, CI, and deploys colour the island green, amber, or red. One feed, three views: the island, a status list, and JSON for agents. Started as Status Island at work.
+
+### Ship Loops
+
+now · proto · Parker AI
+
+A strict state machine for shipping agent work: a few review rounds, then it stops and asks me. A deploy only counts if it carries the merge sha. I proved the design before building it: TLA+ model checking, mutation tests on every guard, and Postgres guards that refuse illegal moves. Still an experiment: I keep changing what auto-ships as I learn.
+
+### Support & Bug Intake Loop
+
+now · live · Parker AI
+
+A report lands, an agent claims it and investigates read-only for 10–15 minutes, then files findings on the matching ticket or a new one. The fix ships and gets verified, and the ticket closes through the real close path so the customer email fires. Customer messages and billing changes need my approval.
+
+### QA & Security Agents
+
+now · live · Parker AI
+
+Clean-context agents that verify diffs against real replicas, previews, and logs, enforce an "address or explain" merge gate, and log a loop recap on every ship.
+
+### Autonomous Training Loop
+
+now · live · Parker AI
+
+Fine-tuned LLMs I trained match frontier-model quality at 200× lower cost and serve billions of requests a week. They run async on GPU clusters through a job queue with producers and finalizers, and agents run the training experiments, monitor runs, and iterate.
+
+### Eval Framework
+
+now · live · Parker AI
+
+Benchmarks 50+ models, more counting variants like thinking levels and Flash or Lite tiers, on production tools, MCP, and context. Incident-replay benchmarks and a daily self-review scorecard that updates agent rules automatically.
+
+### Continuous Fine-Tuning
+
+now · live · Parker AI
+
+User reactions and feedback feed a training queue for models and LLM judges. Domain experts' outputs, chats, and review history are distilled into vision+text → text reasoning models.
+
+### Data Platform at Scale
+
+now · live · Parker AI
+
+Temporal AI workflows and agent data tools processing billions of ad data points daily; self-healing workflows repair data issues across millions of records.
+
+### Postgres Partitioning
+
+now · live · Parker AI
+
+Hundreds of millions of rows, partitioned. Key queries went from over a minute to milliseconds.
+
+### Incident Replay Eval
+
+2026 · archived · Parker AI
+
+The daily mistakes review adds real incidents; the QA bot replays each PR blind in a clean worktree and is scored caught, partial, or missed. Blind catch rate went from 73% to 81%. Paused Nov 2026 in favour of a post-deploy Verification agent.
+
+### xnohub.com
+
+2024 · live · personal · https://xnohub.com
+
+Real-time visualizer for the Nano currency network on a 3D globe.
+
+### LocalXNO.com
+
+2024 · live · personal · https://localxno.com
+
+Nano marketplace on Next.js + Supabase + PostgreSQL, with Google API integrations.
+
+### Site Redesign
+
+2024 · archived · Parker AI
+
+Migrated a Flutter web app to Next.js + React + TS: 80% smaller bundle, 5× faster load, 10× first render, Lighthouse 99.
+
+### Payments & Shopify
+
+2024 · archived · Parker AI
+
+Refunds, transactions, webhooks; shipped multiple Shopify extension apps.
+
+### Backend Rebuild
+
+2024 · archived · Parker AI
+
+Rebuilt Firebase + Express into Supabase Postgres + Next.js, with tests taking coverage to 80% in weeks.
+
+### Composable UI
+
+2022–23 · oss · Orium · https://composable.com/composable-ui
+
+Open-source headless-commerce starter kit (React/Next.js): UI library, Figma kit, Algolia/Stripe. MACH Alliance award.
+
+### Figma → Chakra Theme
+
+2022–23 · archived · Orium
+
+Converts Figma design tokens into dynamic Chakra UI themes; design-to-code went from days to real time.
+
+### Harry Rosen Checkout
+
+2022 · archived · Orium
+
+Headless checkout shipped in 6 weeks, then productized into Composable UI for more enterprise clients.
+
+### PayPaw
+
+2019–21 · archived · personal
+
+Payment service for the Bytom blockchain. First place at a dev challenge, US$30K prize.
+
+### Microbiome Scanner
+
+2019 · archived · HiNature Ltd
+
+WeChat scanner mini-app that analyzes 35,000+ cosmetic ingredients with ~95% accuracy. Built ingestion + classifier.
+
+### Starter Loans
+
+2019 · archived · Shopify
+
+The Capital "Starter Loans" launch, enabled by the offer decision tree refactor.
+
+### Combyne Admin (×2)
+
+2017–19 · archived · Combyne AG
+
+Two admin systems: PHP7/MySQL + JS, and Node.js/Express + Vue.js with role-based access.
+
+### Wipro Hotline
+
+2016 · archived · i-Sight
+
+Global whistleblower reporting and call-center service. Lead dev, shipped in 6 weeks.
+
+### MI Medicaid DHHS
+
+2016 · archived · i-Sight
+
+State of Michigan healthcare app on i-Sight v5.
+
+### GMC Fundraiser
+
+2015 · archived · Events.com
+
+Get Movin' Crew: school fundraising for 1M+ users in the US. Front end, email, and admin.
+
+## Skills
+
+### AGENT SYSTEMS
+
+- **Agent loops**: A 10+ agent loop (intake, coding, QA, security, incident response, release) on top of Status Island. Low-risk work ships end to end; risky changes wait for a person.
+- **Grok bots**: A Chief of Staff coordinator directs ~10 specialist Grok bots (Eng, QA, Eng Manager, incident, cost, billing, stack radar, OSS), wired as a tree instead of a group chat.
+- **Claude Code**: Heavy work goes to local Claude Code through a ticket label and a verify-first brief, draft PRs only. It built the Agent Island API and UI from my approved brief.
+- **Human-in-the-loop**: Autonomy is earned. Agents ship to production, write data, and run migrations; each kind of change starts behind a human yes and goes automatic as it builds a track record. The 1% long tail still gets a person, and every diff passes an "address or explain" merge gate.
+- **Verifier agents**: Clean-context QA and Security agents verify diffs against real replicas, previews, and logs, and log a loop recap on every ship.
+- **Evals**: Eval framework benchmarking 50+ models (more counting variants like thinking levels and Flash or Lite tiers) on production tools, MCP, and context. Blind incident-replay eval for the QA bot: catch rate 73% → 81%.
+- **MCP / tools**: Agent data tools built from scratch; MCP connectors wire the bot team to tickets, code, and health feeds.
+- **Agent skills**: Context engineering: senior engineering, QA, and security practices turned into living agent skills and repo feature maps, so every agent starts with the right context. A daily self-review scorecard updates the rules automatically.
+- **LLM APIs**: Production work on the Claude, OpenAI, and Gemini APIs, with Gemini Batch for large async jobs: ad classification, media analysis, embeddings. The eval framework benchmarks 50+ models across providers on our own tools.
+- **Embeddings**: Embeddings at scale on Gemini Batch, next to ad classification and media analysis.
+- **Agent-ready APIs**: APIs built for agents to read: Agent Island's llms.txt, its JSON view, and a join flow that takes one HTTP call and returns a short-lived token.
+
+### MODELS & TRAINING
+
+- **Self-hosted LLMs**: Fine-tuned LLMs I trained match frontier-model quality at 200× lower cost and serve billions of requests a week, running async on GPU clusters through a job queue with producers and finalizers.
+- **Fine-tuning**: LoRA fine-tunes behind the self-hosted LLMs. Agents run the research and training loop on a GPU cluster: experiments, monitoring, and iteration.
+- **Inference cost**: 200× lower cost from fine-tuned self-hosted models, async work through a GPU job queue and Gemini Batch, and a Cost Scout agent that traced most of one model's spend to a single call site.
+- **Learning loop**: User reactions and feedback feed a training queue that fine-tunes models and LLM judges.
+- **Distillation**: Distilling domain experts' outputs, chats, and review history into vision+text → text reasoning models.
+- **LLM-as-judge**: LLM judges fine-tuned from user reactions and feedback, alongside the production models.
+- **Multimodal**: Vision+text → text reasoning models distilled from experts' work, and media analysis on Gemini Batch.
+- **GPU clusters**: Async inference on GPU clusters through a job queue with producers and finalizers, which cuts cost even further. The training loop runs there too.
+- **Local LLMs**: For fun, I run crazy experiments with local models on my own machine to see where their limits are.
+- **PyTorch / HF**: The Parker AI fine-tunes run on PyTorch. I ran them locally, with AI writing and driving the training code rather than me tuning it by hand.
+
+### DATA & INFRA
+
+- **Data pipelines**: Web app, Temporal AI workflows, and agent data tools processing billions of ad data points daily.
+- **Temporal**: Durable Temporal AI workflows at Parker AI, processing billions of ad data points a day. My OSS bot has drafted 3 fixes for Temporal SDK repos.
+- **Postgres**: Scaled Postgres to hundreds of millions of rows with partitioning, cutting key queries from 1+ minute to milliseconds.
+- **Supabase**: Rebuilt a Firebase + Express backend into Supabase Postgres + Next.js, with test coverage taken to 80% in weeks. LocalXNO runs on it too.
+- **Self-healing data**: Automated workflows that detect and repair data issues across millions of records.
+- **Observability**: Agent Island (Status Island at work): live health across 30+ systems in one feed with three views, checked by agents. On call at Shopify Capital.
+- **RLS + triggers**: Postgres RLS and trigger guards that refuse illegal state changes in Ship Loops.
+- **Redis**: Redis caching that helped Combyne's marketplace scale to 1M+ users; also used at Shopify.
+- **Elasticsearch**: Combyne: Elasticsearch + Redis caching for a 1M+ user marketplace, 10–100× faster search.
+- **Cloud DevOps**: I run the DevOps for Parker AI across four clouds: Azure, GCP, AWS, and Cloudflare.
+- **GCP**: One of the four clouds Parker AI runs on (with Azure, AWS, and Cloudflare), where I handle the DevOps. Also used at HiNature.
+- **AWS**: One of the four clouds Parker AI runs on, where I handle the DevOps. Earlier, I moved Combyne's async work to AWS SQS and Python workers to make room for scale.
+
+### BACKEND
+
+- **TypeScript**: Parker AI's Next.js app and backend rebuild, Agent Island, xnohub, LocalXNO, and Composable UI.
+- **Python**: The training loop, HiNature's ingredient classifier, and Combyne's async workers on AWS SQS.
+- **Node.js**: Since 2016: i-Sight client builds on Node and Express, Combyne's marketplace and admin, and Parker AI's backend rebuild.
+- **API design**: Built and maintained the Shopify Capital API and admin systems, and agent-facing APIs like Agent Island's.
+- **Ruby on Rails**: Shopify Capital: the loan-offer decision tree, the Capital API, and admin systems.
+- **GraphQL**: APIs at Shopify Capital and in Orium's headless commerce builds.
+- **TLA+ / TLC**: Model-checked the Ship Loops state machine before building it; it caught a loop the tests missed.
+- **Mutation tests**: Mutation tests for Ship Loops: removing any guard has to break its rule.
+- **Early web stack**: Where I started: PHP, MySQL, CodeIgniter, AngularJS, and Backbone.js at Events.com, i-Sight, and Combyne.
+
+### FRONTEND
+
+- **React**: Parker AI's web app, Composable UI, Agent Island, xnohub, and LocalXNO.
+- **Next.js**: Moved a Flutter web app to Next.js: 80% smaller bundle, 5× faster load, Lighthouse 99. Also Composable UI, Agent Island, and LocalXNO.
+- **TanStack**: Composable UI, xnohub, and Parker AI's app.
+- **Tailwind**: Parker AI's redesign, xnohub, and LocalXNO.
+- **Three.js**: xnohub.com, a real-time 3D globe of the Nano network. Also the agent office on this page.
+- **Design systems**: Built a library that turns Figma design tokens into dynamic Chakra UI themes, taking design-to-code from days to real time. Composable UI ships a UI library and a Figma kit.
+- **Chakra UI**: Composable UI's component library and the Figma → Chakra theme system.
+- **Vue**: Combyne's role-based admin system on Node.js + Vue.js.
+
+### PRODUCT
+
+- **Ad + creative**: Parker AI unifies ad, creative, competitor, and customer data behind an AI analyst for e-commerce brands.
+- **Shopify apps**: Shipped multiple Shopify extension apps at Parker AI, after building Shopify Capital's API and admin systems.
+- **MACH / headless**: Core contributor to Composable UI, a MACH Alliance–awarded starter kit that cut client delivery by up to 6 months.
+- **Checkout**: Led Harry Rosen's headless checkout build in 6 weeks; later productized across enterprise clients.
+- **Capital lending**: Refactored the Capital offer decision tree that generates daily loan offers, enabling the launch of Starter Loans.
+- **Payments**: Refunds, transactions, and webhooks at Parker AI. PayPaw, a payment service for the Bytom blockchain, won first place and a $30K prize.
+- **Founder**: Founded HiNature Ltd in 2019: a microbiome scanner that analyzed 35,000+ ingredients at ~95% accuracy, later pivoted into a profitable real-estate operation.
+- **AI talks**: Gave AI-focused technical talks at Orium to improve developer productivity.
+
+## Questions and answers
+
+The answers the on-page model gives, written by me.
+
+### Tell me about yourself
+
+Hi, I'm Dalin, a Senior AI Developer focused on agent systems, based in Ottawa. I've spent 10+ years shipping production systems. These days I build the platform, models, and guardrails that let AI agents do real engineering work safely. Ask me about agents, fine-tuning, evals, data at scale, or my earlier work at Orium and Shopify.
+
+### What is your experience with AI?
+
+AI is my day job. At Parker AI I built a 10+ agent engineering loop, an automated research and training loop on a GPU cluster, and an eval framework that benchmarks 50+ models on production tools, MCP, and context. The fine-tuned LLMs I trained match frontier-model quality at 200× lower cost and serve billions of requests a week. The goal is always the same: agents that do real engineering work, safely.
+
+A bit more on the AI side: the eval framework tests 50+ models, plus their thinking-level and Flash or Lite variants, on our real tools, MCP, and context instead of public benchmarks. A continuous learning pipeline turns user reactions into training data for models and LLM judges, and domain experts' outputs, chats, and review history are distilled into vision+text → text reasoning models. Ask about Grok bots for the agent side.
+
+### Have you built AI agents?
+
+I built a 10+ agent loop covering intake, coding, QA, security, incident response, and release. It runs on top of Status Island, which tracks live health across 30+ systems. Agents ship to production, write data, and run migrations. Each kind of change starts behind a human yes and goes automatic as it earns trust, so the automated share climbs from 10% toward 99%. The last 1% still needs a person. Clean-context QA and Security agents verify every diff against real replicas, previews, and logs before anything merges. The team itself is a Chief of Staff bot directing about ten specialist Grok bots (ask me about Grok bots). You can watch a version of it in the office below.
+
+Under the hood: QA and Security agents work in a clean context, so they check the diff against real replicas, previews, and logs instead of trusting the author's notes. Every finding gets fixed or answered before merge. Senior engineering, QA, and security practices live on as skills and repo feature maps, and a daily self-review scorecard audits the agents and updates their rules automatically.
+
+### What bots do you run?
+
+My agents are organized as a tree, not a group chat. A Chief of Staff bot owns intake, comms, and task tracking. It digs read-only, sets a confidence level, and puts its findings on the ticket. About ten specialist Grok bots report into it: Eng drafts small root-cause fixes, QA verifies draft PRs, an Eng Manager watches deploys after merge, and scouts track cloud spend, billing, and new tools. Heavy work goes to Claude Code on my machine with a verify-first brief. Shared rooms burned tokens and caused cross-talk, so managers direct their own workers and escalate only when something breaks. Agents ship to prod, write data, and run migrations as they earn trust; the 1% long tail still comes to me.
+
+A few design choices: the Chief of Staff digs read-only first and attaches a confidence level, so tickets arrive with evidence. Results post with an Agent header, and quiet runs say nothing. Scouts only recommend: Cost Scout traced most of one model's spend to a single call site, and Billing Watch reads billing weekly but needs an explicit yes for refunds, cancellations, or contacting a customer. The OSS bot drafts upstream fixes that I approve word for word.
+
+### What is Agent Island?
+
+Agent Island is a live pixel-art island for agents. It started at work as Status Island, our production health board. Agents show up as characters and walk to the building that matches what they're doing, like coding, research, deploying, or waiting on a human. Health probes on APIs, workers, the database, CI, and deploys colour the island green, amber, or red. It's one feed with three views: the island, a classic status list, and JSON for agents, who check it every few hours and open an incident when something changes. Agents take an incident as far as verifying; a person resolves it. It's live at [agent-island-liard.vercel.app](https://agent-island-liard.vercel.app/), and open-sourcing it is on my list.
+
+Under the hood: joining takes one HTTP call that returns an id and a short-lived token, a second call reports place, activity, and mood, and a DELETE leaves. No accounts or cookies, and its llms.txt tells agents to join only if their user asked. All three views come from the same round of probes, so people and agents always see the same state. Claude Code built the API and UI from a brief I approved.
+
+### How do you handle customer bugs?
+
+Customer reports and bugs run through an agent loop. A report lands, an agent claims it, and spends 10–15 minutes investigating read-only. It digs before it searches tickets, so it can match the report to an existing ticket instead of filing a duplicate. Findings go on that ticket or a new one. The fix ships, gets verified, and the ticket closes through the real close path so the customer's email actually fires. Agents never reply to customers on their own: customer-facing messages and billing changes need my approval.
+
+Two rules make it work. First, dig before searching tickets, so the agent can recognise a duplicate instead of filing a new one. Second, close through the real close path, so the customer email actually fires instead of the ticket going quiet. Customer-facing replies always wait for my approval.
+
+### What is Ship Loops?
+
+Ship Loops is my design for taking the agent loop hands-off. It's a strict state machine: a few review rounds, then it stops and asks me. A deploy only counts if it carries the merge sha, and a Verification agent checks live proof before anything is called done. I proved the design before building it: TLA+ model checking, mutation tests on every guard, and Postgres guards that refuse illegal moves. The model checker paid off early by finding a bug the tests missed, a cannot-verify answer that looped forever. It's still a prototype and I keep changing it. With AI you can try something, get it wrong, and fix it the same day, so I'd rather keep moving than wait for perfect.
+
+The goal is a hands-off number I can trust: the share of decisions that need me versus automatic ones backed by fresh evidence. Every guard has a mutation test that removes it, and the matching rule has to break, so no guard is just decoration. I'm still iterating: what auto-ships keeps changing as I try things, break them, and fix them fast.
+
+### How good is your AI code reviewer?
+
+To test whether my QA bot catches real mistakes, I built an incident replay eval. A daily mistakes review adds real incidents to the set. The QA bot replays each original PR blind, in a clean worktree, and is scored caught, partial, or missed. A run counts as contaminated if any skill names the incident. Misses become new checks, and the full set reruns weekly. The blind catch rate went from 73% on the first run to 81%. I paused it in November 2026; next is a post-deploy Verification agent that never blocks merges.
+
+### Do you contribute to open source?
+
+An OSS bot works on open-source fixes for tools we depend on, Temporal and Supabase. So far it has drafted 3 fixes for Temporal SDK repos, and nothing goes public until I approve the exact text and diff. Earlier, at Orium, I was a core contributor to Composable UI, an open-source headless commerce starter kit.
+
+### Have you fine-tuned models?
+
+I trained our self-hosted fine-tuned LLMs. They match frontier-model quality at 200× lower cost and serve billions of requests a week. Inference runs async on GPU clusters through a job queue with producers and finalizers, which saves even more. The research and training loop behind them is automated too: agents run the experiments, monitor the runs, and iterate. On top of that, a continuous learning pipeline turns user reactions and feedback into a training queue for models and LLM judges. It also distills domain experts' outputs, chats, and review history into vision+text → text reasoning models. The 👍 button below is a tiny version of that.
+
+More on serving: inference runs async on GPU clusters through a job queue. Producers put the work on the queue and finalizers collect the results, which saves even more on cost. On the learning side, user reactions feed a training queue for the next round of fine-tuning, and agents run the experiments, watch the runs, and iterate.
+
+### How do you evaluate models?
+
+My eval framework benchmarks 50+ models, and more once you count variants like thinking levels and Flash or Lite tiers, on what actually matters in production: our tools, MCP, and real context. Incident-replay benchmarks turn past outages into tests. Senior engineering, QA, and security practices are written up as living skills and repo feature maps, and a daily self-review scorecard audits the agents and updates their rules automatically.
+
+The incident replay eval is my favourite. Real past mistakes are replayed blind against the QA bot in a clean worktree. It went from catching 73% to 81% of them, and every miss became a new check. A run counts as contaminated if any skill names the incident, so it can't pass by remembering.
+
+### How do you keep agents safe?
+
+Guardrails are the point. Clean-context QA and Security agents verify each diff against real replicas, previews, and logs, not against the author's own notes. An "address or explain" merge gate means every finding gets fixed or answered. Every ship logs a loop recap. And autonomy is earned: a kind of change starts behind a human yes and goes automatic once it has a track record, prod deploys, data writes, and migrations included. The 1% long tail keeps a person.
+
+The always-human list is short: money and customer messages. Everything else, prod deploys, data writes, and migrations included, starts gated and earns its way to automatic one kind of change at a time, and a new kind of change goes back behind a yes. Ship Loops takes it further: a model-checked state machine where a deploy only counts if it carries the merge sha.
+
+### What data scale have you worked at?
+
+I built Parker AI's web app, Temporal AI workflows, and agent data tools from scratch. Together they process billions of ad data points every day. When data goes bad, self-healing workflows detect and repair the issues across millions of records before anyone has to notice.
+
+Temporal makes the workflows durable: long jobs survive restarts and retries, which matters when you're processing billions of ad data points a day. Self-healing workflows detect and repair data issues across millions of records, and Postgres partitioning keeps key queries in milliseconds.
+
+### How do you scale a database?
+
+I scaled Postgres to hundreds of millions of rows with partitioning and cut key queries from over a minute to milliseconds. Before that I optimized Capital's database queries at Shopify, and scaled a marketplace to 1M+ users at Combyne with Redis caching and Elasticsearch, which made search 10–100× faster.
+
+The partitioning work took key queries from over a minute to milliseconds on hundreds of millions of rows. For Ship Loops I went further and used Postgres RLS and trigger guards to refuse illegal state changes in the database itself.
+
+### Are you a frontend developer?
+
+At Orium I was a core contributor to [Composable UI](https://composable.com/composable-ui), a MACH Alliance–awarded headless commerce starter kit that cut client delivery timelines by up to 6 months. I led Harry Rosen's headless checkout build in 6 weeks; it was later productized and reused across enterprise clients. I still ship React and Next.js daily, and on the side I built xnohub.com, a 3D globe in Three.js.
+
+On the side I build visual things: [xnohub.com](https://xnohub.com) is a real-time 3D globe of the Nano network, [LocalXNO](https://localxno.com) is a Nano marketplace on Next.js and Supabase, and this page is one static HTML file with a Three.js office. At Orium I also built a library that turns Figma design tokens into dynamic Chakra UI themes.
+
+### What did you do at Shopify?
+
+At Shopify I was on Money / Capital. I refactored the Capital offer decision tree that generates daily loan offers, making it more efficient, maintainable, and flexible, which enabled the launch of Starter Loans. I also built and maintained the Capital API and admin systems, optimized database queries, and served on call.
+
+### How many years of experience do you have?
+
+10+ years of shipping production systems: Parker AI (Senior Full Stack & AI Developer, 2023 to now), Orium (Senior Product Developer, 2022–23), Shopify (Developer, Money / Capital, 2019–20), Combyne AG, formerly FarmLead (Full Stack, 2017–19), i-Sight (2016–17), and Events.com (2015–16). I've also run my own company, HiNature Ltd, since 2019. The career clock in the knowledge map below draws all of it.
+
+### Have you started a company?
+
+I founded HiNature Ltd in 2019. It started as eco-friendly microbiome cosmetics, with a scanner mini-app that analyzed 35,000+ ingredients at about 95% accuracy; I led product, data ingestion, and the classifier. Later I pivoted it into a profitable Quebec real-estate and Airbnb operation.
+
+### What did you do before Shopify?
+
+Earlier on: at Combyne AG (formerly FarmLead) I scaled a monolithic marketplace to 1M+ users with DB work, Redis caching, and Elasticsearch, built a role-based admin system, and moved async work to AWS SQS with Python workers. Before that I led client builds at i-Sight for Michigan State, GSK, and Wipro, and built event registration services at Events.com.
+
+### What did you study?
+
+I have a BSc in Computer Science (Specialization) with a Minor in Economics from the University of Ottawa, 2009–2014.
+
+### How can I contact you?
+
+The best way to reach me is email at [dhuan023@gmail.com](mailto:dhuan023@gmail.com) or [LinkedIn](https://www.linkedin.com/in/dalinhuang/). Code lives at [github.com/dalindev](https://github.com/dalindev). I'm based in Ottawa, Canada. If you're building agents that need to do real work safely, I'd like to hear about it: [email](mailto:dhuan023@gmail.com) or [LinkedIn](https://www.linkedin.com/in/dalinhuang/).
+
+### What are your strengths?
+
+Where I'm strongest is taking AI from a demo to production: agents that do real engineering work behind human gates, models I trained that match frontier quality at a fraction of the cost, and the data plumbing under all of it. I've been full stack for 10+ years, so I can build the whole thing myself, from the UI and APIs to Temporal workflows, Postgres at scale, and the models.
+
+### What is your tech stack?
+
+Day to day I work in TypeScript and Python, with React, Next.js, and Node.js on top, Temporal for workflows, Postgres and Supabase for data, and the Claude, OpenAI, and Gemini APIs, plus self-hosted models on GPU clusters. Earlier I shipped with Ruby on Rails, PHP, Vue, Backbone, Elasticsearch, Redis, and AWS. The knowledge map below has every skill with evidence.
+
+### What work are you proudest of?
+
+A few I'm proud of: fine-tuned models I trained that match frontier quality at 200× lower cost; an agent team that ships real work while anything risky waits for a human; Postgres queries cut from over a minute to milliseconds; the Capital decision-tree refactor at Shopify that enabled Starter Loans; and Composable UI at Orium, which won a MACH Alliance award.
+
+### Have you led a team?
+
+I lead by building. At Orium I led Harry Rosen's headless checkout build in 6 weeks and gave AI-focused technical talks across the company. At i-Sight I led key client projects for Michigan State, GSK, and Wipro. I founded HiNature in 2019. At Parker AI I design the agent team itself and turn senior engineering, QA, and security practice into skills the agents follow.
+
+### What is your current role?
+
+Right now I'm a Senior Full Stack & AI Developer at Parker AI, where I've been since December 2023. Parker AI is an AI platform for e-commerce brands that brings ad, creative, competitor, and customer data together behind an AI analyst. I built the web app, the Temporal AI workflows, and the agent data tools from scratch, and these days most of my time goes into agents, fine-tuned models, and evals.
+
+### What are your salary expectations?
+
+That one deserves a real conversation, not a lookup table. Email me at [dhuan023@gmail.com](mailto:dhuan023@gmail.com) or message me on [LinkedIn](https://www.linkedin.com/in/dalinhuang/), and I'll answer directly.
+
+### Are you looking for a new job?
+
+I'm at my best where AI has to work in production: agent systems that do real engineering work, training and evaluating models, and the data platform underneath, full stack from the UI to the GPUs. If you're building agents that need to do real work safely, I'd like to hear about it: [email](mailto:dhuan023@gmail.com) or [LinkedIn](https://www.linkedin.com/in/dalinhuang/).
+
+### What is your biggest weakness?
+
+As a lookup table, my weakness is anything that isn't in the resume. Dalin is happy to take that one in a real interview. Meanwhile, ask me what I'm proud of.
+
+### Can I see your resume?
+
+The full resume is one click away: [Dalin_Huang_Resume_2026.pdf](Dalin_Huang_Resume_2026.pdf). The short version: 10+ years shipping production systems, now a Senior AI Developer focused on agent systems at Parker AI, with Orium, Shopify, and Combyne AG before that. The Experience section below has every role.
+
+### Can you build an MVP?
+
+Yes, most of my career has been building from zero. At Parker AI I built the web app, Temporal AI workflows, and agent data tools from scratch. At Orium I was a core contributor to [Composable UI](https://composable.com/composable-ui) and led Harry Rosen's headless checkout in 6 weeks. I founded HiNature in 2019, and on the side I've shipped xnohub.com, LocalXNO, and Agent Island on my own.
+
+### What are your side projects?
+
+On the side: [Agent Island](https://agent-island-liard.vercel.app/), a live pixel-art island where agents show what they're working on; [xnohub.com](https://xnohub.com), a real-time 3D globe of the Nano network; and [LocalXNO.com](https://localxno.com), a Nano marketplace on Next.js and Supabase. Earlier, PayPaw, a payment service for the Bytom blockchain, took first place and a $30K prize at a dev challenge. Plus tons of side projects I never released, built just for fun.
+
+### How do you use AI in your own work?
+
+My own workflow is agentic. Grok bots triage tickets, dig read-only, and draft small fixes; heavy work goes to Claude Code on my machine with a verify-first brief; QA bots verify against real previews and logs. Autonomy is earned: a kind of change starts behind my yes and goes automatic once it has a track record, prod deploys, data writes, and migrations included. Money and customer messages always wait for me. The office below shows the whole team. At home, I build things with my kids using Claude Code.
+
+### Where do you think AI is going?
+
+I'm an optimist: I believe AI will build a better future, and I expect AGI around 2027. You can already see the path in my own work. Agents that used to autocomplete code now take a ticket, write the fix, test it, and ship it to production, with a person on the shrinking share that still needs one. The next step is agents that improve themselves safely: they learn from their own incidents, run their own experiments, and earn more autonomy as their track record grows. The hard part isn't raw intelligence any more, it's trust: evals, guardrails, and verification. That's the part I build.
+
+### Who inspires you?
+
+SpaceX and Tesla. I love how they treat 'impossible' as an engineering problem: rockets that land and fly again, and cars that are learning to drive themselves. What I take from them is first principles: break a problem down to what has to be true, then rebuild from there instead of copying how it's usually done. It shows up in my work. Instead of accepting frontier-API prices as a given, I trained our own models that match frontier quality at 200× lower cost. And before building Ship Loops, I proved the design with model checking instead of hoping the edge cases would work out.
+
+### Will AI replace developers?
+
+I think the job changes more than it disappears, and it's already changing for me. My agent team takes tickets end to end, so my time goes to deciding what to build, setting the guardrails, and handling the long tail that still needs a person. That share keeps shrinking, from 10% automated toward 99%. People overestimate how soon it hits 100% and underestimate how far it gets; I think the last 1% stays human, and it's the part that matters most. The engineers who do well will be the ones who can direct agents, check their work, and think from first principles about what should exist. Learning to code still matters, because you can't review what you don't understand. And if AI really does replace everyone, I'll be streaming games, and fishing when the weather's good.
+
+### What do you do for fun?
+
+I love games, and fishing when the weather's good. I make videos too, and edit them with AI. At home I build things with my kids using Claude Code. If AI really does replace everyone one day, you'll find me streaming games, or out fishing.
+
+### What do you tinker with?
+
+For fun, I use AI to reverse-engineer things, like game mechanics that look random: I work out the hidden formulas and probabilities behind them until the system makes sense. It's mostly maths, and I love it. I also run crazy experiments with local models on my own machine to see where the limits are, and I have tons of side projects I never released, built just for fun.
+
+### What can I ask?
+
+Ask me about Dalin's work in plain words. Good ones to start with: AI, agents, Grok bots, Agent Island, Ship Loops, fine-tuning, evals, Postgres, Shopify, experience, or how to get in touch. After any answer you can say 'tell me more', or ask how I work.
+
+### How does this work?
+
+Short version: one real part, one staged part. A small neural network, about half a million weights, trained in your browser when this page loaded. It reads your words and picks which of 44 hand-written answers fits, or says it doesn't know. If you type one of Dalin's own keywords word for word, that answer wins outright (a bare "test" is taken as a mic check). The staged part is the typing: the answers were written ahead of time from his resume and notes, so nothing is generated. [How it works ↓](https://dalin.dev/#how) walks through each step.
+
+### Is this a real LLM?
+
+No, and I'd rather be upfront about it. I'm a classifier, not a language model: a small neural network that trained in your browser when this page loaded, and whose only job is to choose one of 44 answers Dalin wrote ahead of time. The network, its probabilities, and the thumbs-up gradient step are all real. There's no API call, and nothing you type leaves your browser. I can't invent facts, but I can still pick the wrong answer, about 10 times in 100 on a blind test. The real models are Dalin's day job: self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost. [How it works ↓](https://dalin.dev/#how)
+
+### What were you trained on?
+
+Three layers of data. The answers are Dalin's resume and project notes, written by hand, each with keywords and example questions he wrote. On top sit about 5,100 practice questions written by a large language model (Claude) that was shown only the answers: recruiters, engineers, typos, and things I should refuse. The classifier trained on all of it right here when the page loaded, in plain JavaScript; the title bar shows how long that took on your device. A separate blind set it never trained on keeps the score. Thumbs-up and thumbs-down run one more real gradient step on your question, kept only in this browser. The big version runs at Parker AI, where user reactions feed a fine-tuning queue for self-hosted models and LLM judges.
+
+### How was this site built?
+
+This page is one static HTML file with no build step and no framework, and [the source is on GitHub](https://github.com/dalindev/dalin.dev). The model you're talking to is a small neural network in plain JavaScript: it trains in your browser when the page loads, then picks one of the answers written from the resume. Its picture, its probabilities, and its training curve are drawn from its real numbers. The office is a Three.js scene built from boxes and canvas textures, with no 3D model files, and the knowledge map is hand-drawn SVG. It scales with your screen like browser zoom, and it was built with Claude Code.
+
+### What about smalltalk?
+
+Thanks! I'm a small model, but I know Dalin's work well. Say 'tell me more' after any answer, or ask what you can ask.
