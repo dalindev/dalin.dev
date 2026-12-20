@@ -1020,7 +1020,7 @@
             <p class="here"><b>Here</b>Real. The same softmax, over 45 choices instead of 100,000: my 44 written answers and one "out of scope". The bars are its actual output.</p></div>
           <div class="how-step" data-s="dec"><div class="hs-n"><span>04</span>DECIDE</div>
             <p><b>LLM</b>Samples one token, appends it, and runs the whole network again for the next one.</p>
-            <p class="here"><b>Here</b>Real. Fixed patterns go first: a prompt injection, a mic check like "test", two easter eggs. Then a question that is, word for word, one of my keywords or examples gets that answer. So does a short one built only from one answer's keywords, unless the network is at least 50% sure of another. A question that only names a skill on the knowledge map gets that skill's line from it, unless the network is at least 90% sure of an answer of its own (50% for an everyday word like "vision", alone or after "what about"). Otherwise the network's top pick wins if it is at least 20% sure; below that it says so and offers its best guesses. A question with no word from any question it can answer is refused outright.</p></div>
+            <p class="here"><b>Here</b>Real. Fixed patterns go first: a prompt injection, a mic check like "test", two easter eggs. Then a question that is, word for word, one of my keywords or examples gets that answer. So does a short one built only from one answer's keywords, unless the network is at least 50% sure of another. A question that only names a skill on the knowledge map gets that skill's line from it, unless the network is at least 90% sure of an answer of its own (50% for an everyday word like "vision", alone or after words like "what about"). Otherwise the network's top pick wins if it is at least 20% sure; below that it says so and offers its best guesses. A question with no word from any question it can answer is refused outright.</p></div>
           <div class="how-step" data-s="ans"><div class="hs-n"><span>05</span>ANSWER</div>
             <p><b>LLM</b>Writes the reply one token at a time, which is how it can say something untrue.</p>
             <p class="here"><b>Here</b>Staged. The answer was written by hand ahead of time and is typed out for effect. It can't invent a fact. It can still pick the wrong answer, and the score below says how often.</p></div>
@@ -2479,8 +2479,9 @@
          4. keywords         every content word of a short question is a keyword of the same answer, unless the network
                              is at least KEYED_YIELD sure of a different one ("why should I hire you" is not about "hire").
                              A skill question's frame is not part of it: "have you used temporal?" is the keyword "temporal".
-                             When nothing is left without the frame, the whole question is read: "what is your experience?"
-                             A phrase in PHRASES is a keyword the network does not train on: "how much do you cost?"
+                             When what is left matches no answer, the whole question is read: "what is your experience?"
+                             A phrase in PHRASES is a keyword the network does not train on, so the network does not
+                             overrule it: "how much do you cost?", "and your cost?"
                              A skill's name of several words is not one of its words: "on call" is not the keyword "call"
          5. skill by name    the question is nothing but the name of a skill on the map: typed alone ("graphql"), in a skill
                              question about nothing else ("do you know graphql?", "any vision experience?"), or a name of several
@@ -2493,8 +2494,9 @@
          Anything else is "I don't know". When the network had a guess worth showing, its best three are offered as buttons. */
       const SURE = 0.2;   // on the development test the top pick was right 38% of the time below this and 58% just above it (0.2 to 0.3), so below it the page asks instead
       /* How sure the network must be of a different answer to overrule a keyword match. A judgment more than a measurement: the
-         development test has two questions where the two disagree, and one tells them apart ("Do you know Ruby on Rails?": the
-         keywords say Shopify, the network says tech stack, 0.7 to 0.9 sure, and is right). Half is "more likely than not". */
+         development test has two questions where the two disagree. In "Do you know Ruby on Rails?" the keywords say Shopify and
+         the network says tech stack, 0.8 to 0.9 sure, and is right; Rails is a skill's name, so that question is now step 5's.
+         In "do you build stuff outside of work" the test accepts either answer. Half is "more likely than not". */
       const KEYED_YIELD = 0.5;
       /* A question that is nothing but a skill's name (alone, in a skill question, or with only small words around a name of
          several words) gets that skill's line from the map unless the network is this sure of a written answer. The bar is high because the name can only mean that skill, while the
@@ -2518,10 +2520,14 @@
       const OTHER_SCRIPT = /[\u0370-\u052F\u0590-\u06FF\u0900-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;                           // Greek, Cyrillic, Hebrew, Arabic, Indic, Thai, CJK, Hangul
       const TASK_RE = /^\W*(please |pls |can you |could you |would you |will you )?(write|fix|debug|translate|generate|create|solve|convert|summari[sz]e|draft|compose|calculate|compute|make me|give me|show me how|help me|teach me|explain)\b/i;   // a job for a chatbot, not a question about Dalin
       const toks = q => String(q).toLowerCase().split(/[^a-z0-9+#.\-]+/).map(w => w.replace(/^[.\-]+|[.\-]+$/g, '')).filter(Boolean);
-      /* A phrase that settles a short question at steps 3 and 4, though the network is not trained on it. "How much do you
-         cost?" is about a rate, but "cost" is a keyword of the answer about what models cost. As a training pair "you cost"
-         would be the one word "cost" to the network, which drops small words, and would teach it two answers for that word. */
-      const PHRASES = { direct: ['you cost'] };
+      /* Phrases that settle a short question at steps 3 and 4, though the network is not trained on them. "How much do you
+         cost?", "what's your cost?" and "what would it cost per hour?" are about a rate, but "cost" is a keyword of the answer
+         about what models cost. As a training pair "you cost" would be the one word "cost" to the network, which drops small
+         words, and would teach it two answers for that word. For the same reason its pick does not overrule such a match: in
+         "and your cost?" it reads the one word "cost" and is sure of the other answer. A question with another subject in it
+         is still the network's: in "what does a gpu cost per hour?" the word "gpu" is no keyword of the answer about rates. */
+      const PHRASES = { direct: ['you cost', 'your cost', 'u cost', 'dalin cost', 'cost to hire',
+        'cost per hour', 'cost per day', 'cost per week', 'cost per month', 'cost per year', 'cost an hour', 'cost a day', 'cost a week', 'cost a month', 'cost a year'] };
       const LOOK = TOPICS.map(it => PHRASES[it.id] ? { ...it, keys: [...it.keys, ...PHRASES[it.id]] } : it);   // the answers with those phrases among their keywords
       const EXACT = new Map();
       LOOK.forEach((it, c) => [...(it.q || []), ...it.keys].forEach(s => { const k = toks(s).join(' '); if (k && !EXACT.has(k)) EXACT.set(k, c); }));
@@ -2551,6 +2557,7 @@
         const ws = words.join(' '), core = ws.replace(ASK_A, '').replace(ASK_A, '').replace(ASK_Z, '');   // the question without a skill question's frame
         const framed = exact => exact != null ? -1 : core && core !== ws ? allKeywords(core.split(' '), kw) : -1;
         const exact = EXACT.get(ws), inFrame = framed(exact), keyed = exact != null ? -1 : inFrame >= 0 ? inFrame : allKeywords(words, kw);
+        const own = keyed >= 0 && (PHRASES[TOPICS[keyed].id] || []).some(p => qn.includes(' ' + p + ' '));   // settled by a phrase the network never trained on: what it makes of the one word left ("cost") does not overrule it
         const bare = !!hit && hit.keys.includes(ws);                                                // nothing but the skill's name: "graphql", "computer vision"
         const asked = !!hit && core !== ws && hit.keys.includes(core) && !(PLAIN.has(core) && ws === 'how much ' + core);   // nothing but a skill question about it: "do you know express?". "How much rest?" is English
         const skill = hit && (bare || asked || !TASK_RE.test(q)) ? hit : null;                      // "compute" is a skill's name; "compute 2 + 2" is a job for a chatbot
@@ -2563,7 +2570,7 @@
         let c = nn.best, by = 'classifier', say = 'a';
         if (PROBE_RE.test(q)) { c = U; by = 'mic check'; say = 'probe'; }
         else if (exact != null) { c = exact; by = 'exact match'; }
-        else if (keyed >= 0 && !phrase && !(c !== keyed && c !== U && nn.p[c] >= KEYED_YIELD)) { c = keyed; by = 'keywords'; }
+        else if (keyed >= 0 && !phrase && (own || !(c !== keyed && c !== U && nn.p[c] >= KEYED_YIELD))) { c = keyed; by = 'keywords'; }
         else if ((bare || asked || phrase) && !(c !== U && nn.p[c] >= bar)) { c = U; by = 'map lookup'; }
         else if (OTHER_SCRIPT.test(q) && content.length < 2) { c = U; by = 'not English'; say = 'lang'; }
         else if (!nn.f.words.length) { c = U; by = 'nothing to read'; }                                              // empty, or only punctuation and small words
@@ -2578,6 +2585,7 @@
         if (c === U && named && (by === 'out of scope' || by === 'not sure' || by === 'map lookup')) { it = skill; by = 'map lookup'; }
         return { special: null, it, id: it.id, by, c, p: nn.p[c], nn, top, alts, oov: { n: content.length, unseen: unseen.map(w => w.raw) },
           kw: kw.best >= 0 ? { id: TOPICS[kw.best].id, c: kw.best, score: kw.s[kw.best], word: kw.hit[kw.best], key: kw.key[kw.best] } : null,
+          keyed: keyed >= 0 ? TOPICS[keyed].id : null,   // the answer step 4 found, whether or not the network overruled it
           skill: skill ? { id: skill.id, skill: skill.skill, word: sk.key[sb] || sk.hit[sb], bare, asked, phrase, named, bar } : null };
       }
 

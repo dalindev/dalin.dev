@@ -2,9 +2,10 @@
 //   node tools/test/router.test.mjs [index.html]
 // Each group below is a bug that reached review once. Add the question that broke before changing the rule that caught it.
 // NN.train() below starts from the page's own seed, so every check is about the network a visitor loads. The fixed rules hold
-// for any start. A check on what the network itself picks ("vision" alone, "what was on call like at shopify") holds for that
-// start and the seven others tools/eval.mjs trains; from some other start ↻ retrain can draw, about one in twenty goes the
-// other way. Such a check is there to catch a change in the page, and a new SEED may need its questions looked at again.
+// for any start. A check on what the network itself picks ("rag?", "what about vision?", "what was on call like at shopify")
+// is about that start. At the seven others tools/eval.mjs trains, three of them go the other way at one or two starts each,
+// where the network lands on the other side of a bar, and ↻ retrain can draw such a start. Such a check is there to catch a
+// change in the page, and a new SEED may need its questions looked at again.
 import fs from 'node:fs';
 import { loadPage } from '../eval.mjs';
 
@@ -287,10 +288,12 @@ group('a skill question\'s frame is not part of the keywords: "have you used tem
 });
 
 group('a skill\'s name of several words is not one of its words: "on call" is not the keyword "call"', () => {
-  for (const q of ['on call', 'experience with on call?', 'have you used on call?', 'are you on call?', 'what is on call?']) {
+  for (const q of ['on call', 'experience with on call?', 'have you used on call?', 'are you on call?', 'what is on call?', "what's on call like?", 'whats on call?']) {
     const d = decide(q); check(d.id === 'skill:observ' && d.by === 'map lookup', `"${q}" → ${d.id} (${d.by}), wanted the map's Observability line`);
   }
   const p = decide('are you on call?'); check(p.skill && p.skill.phrase && !p.skill.bare && !p.skill.asked, '"are you on call?" is not read as a name with only small words around it');
+  // "what's" and "whats" are small words too, and so is "like"
+  for (const q of ["what's on call like?", 'whats on call?']) { const d = decide(q); check(d.skill && d.skill.phrase, `"${q}" is not read as a name with only small words around it`); }
   // the keyword still answers when the name is not there, and a sentence about something else is the network's
   for (const q of ['call', 'call me', 'can we hop on a call', 'can I call you']) { const d = decide(q); check(d.id === 'contact', `"${q}" → ${d.id} (${d.by}), wanted contact`); }
   const s = decide('what was on call like at shopify'); check(!(s.skill && s.skill.phrase), '"what was on call like at shopify" is read as nothing but a skill name');
@@ -315,6 +318,9 @@ group('a skill name of several words is not handed to a written answer for one o
   // a name that is itself a keyword of a written answer stays that answer's
   for (const [q, id] of [['supabase', 'postgres'], ['vue', 'combyne'], ['ui', 'frontend'], ['react', 'frontend']]) { const d = decide(q); check(d.id === id, `"${q}" → ${d.id} (${d.by}), wanted ${id}`); }
   check(!R.SKILL_ANSWERS.some(s => s.keys.includes('supabase') || s.keys.includes('vue')), 'a skill answers to "supabase" or "vue", which are keywords of written answers');
+  // and so does a name of several words that is, whole, a keyword of one
+  for (const [q, id] of [['claude code', 'team'], ['local models', 'tinker']]) { const d = decide(q); check(d.id === id && !(d.skill && d.skill.bare), `"${q}" → ${d.id} (${d.by}), wanted ${id}`); }
+  check(!R.SKILL_ANSWERS.some(s => s.keys.includes('claude code') || s.keys.includes('local models')), 'a skill answers to "claude code" or "local models", which are keywords of written answers');
 });
 
 group('a question that names two skills, one by an everyday word, gets the other: "rest or graphql?"', () => {
@@ -323,6 +329,13 @@ group('a question that names two skills, one by an everyday word, gets the other
     check(d.skill && d.skill.word === 'graphql', `"${q}" is explained by the word "${d.skill && d.skill.word}"`);
   }
   check(decide('rest').id === 'skill:apis' && decide('any rest experience?').id === 'skill:apis', 'REST named alone no longer reaches the map');
+  // a word one typo from a name is not a name: "graphq" does not take the question from REST, which is spelled out
+  const t = decide('graphq or rest'); check(t.skill && t.skill.id === 'skill:apis', `"graphq or rest" names ${t.skill ? t.skill.id : 'no skill'}, wanted the REST entry`);
+  // the everyday word steps aside and changes nothing else: the question names the skill it would name without that word
+  const a = decide('vision, rag or python'), b = decide('rag or python'); check(a.skill && b.skill && a.skill.id === b.skill.id, `"vision, rag or python" names ${a.skill && a.skill.id}; without "vision" it names ${b.skill && b.skill.id}`);
+  // and with two everyday words and no other name, the one the keyword score puts first
+  const two = 'rest or vision?', k = R.keywordScores(two, R.SKILL_ANSWERS), v = decide(two);
+  check(v.skill && v.skill.id === R.SKILL_ANSWERS[k.best].id, `"${two}" names ${v.skill && v.skill.id}, wanted the one the keyword score puts first (${R.SKILL_ANSWERS[k.best].id})`);
 });
 
 group('an everyday word in a frame that asks nothing about skill ("what about vision?") is overruled as easily as the word alone', () => {
@@ -330,6 +343,9 @@ group('an everyday word in a frame that asks nothing about skill ("what about vi
     const d = decide(q); check(d.skill && d.skill.asked && d.skill.bar === R.KEYED_YIELD, `"${q}" has to clear ${d.skill && d.skill.bar}, wanted ${R.KEYED_YIELD}`);
     check(d.id === 'vision' && d.by === 'classifier', `"${q}" → ${d.id} (${d.by} ${d.p.toFixed(2)}), wanted the written answer about where AI is going`);
   }
+  // every frame of that kind, and only when it is the whole question: after "do you know" the word is in a skill question
+  for (const q of ['what about vision?', 'how about vision', 'tell me about vision', 'any vision?', 'any search?']) { const d = decide(q); check(d.skill && d.skill.asked && d.skill.bar === R.KEYED_YIELD, `"${q}" has to clear ${d.skill && d.skill.bar}, wanted ${R.KEYED_YIELD}`); }
+  for (const q of ['do you know any vision?', 'have you used any search?']) { const d = decide(q); check(d.skill && d.skill.asked && d.skill.bar === R.SKILL_YIELD, `"${q}" has to clear ${d.skill && d.skill.bar}, wanted ${R.SKILL_YIELD}`); }
   // with no answer of its own the network leaves it to the map
   for (const [q, id] of [['how about rest?', 'skill:apis'], ['what about express?', 'skill:nodejs']]) {
     const d = decide(q); check(d.skill && d.skill.bar === R.KEYED_YIELD && ((d.id === id && d.by === 'map lookup') || (d.by === 'classifier' && d.p >= R.KEYED_YIELD)), `"${q}" → ${d.id} (${d.by})`);
@@ -344,7 +360,8 @@ group('an everyday word in a frame that asks nothing about skill ("what about vi
 group('every way to ask a skill question that the pattern lists has a check', () => {
   // one for each alternative the fourth review's mutants showed no check reached
   for (const [q, id] of [['you tried express?', 'skill:nodejs'], ['you shipped express?', 'skill:nodejs'], ['can you program in express?', 'skill:nodejs'], ['do you code in python?', 'skill:python'],
-    ['used express?', 'skill:nodejs'], ['using express?', 'skill:nodejs'], ['express expertise?', 'skill:nodejs'], ['graphql expertise', 'skill:graphql']]) {
+    ['used express?', 'skill:nodejs'], ['using express?', 'skill:nodejs'], ['express expertise?', 'skill:nodejs'], ['graphql expertise', 'skill:graphql'],
+    ['tailwind skills', 'skill:tailwind'], ['python skill', 'skill:python'], ['vision background', 'skill:vlm'], ['graphql knowledge', 'skill:graphql']]) {
     const d = decide(q); check(d.skill && d.skill.asked && d.skill.id === id, `"${q}" is not read as a skill question about ${id}`);
   }
   // and the two everyday words no sentence was checked for
@@ -353,9 +370,33 @@ group('every way to ask a skill question that the pattern lists has a check', ()
 
 group('a question about what hiring costs is not the answer about what models cost', () => {
   for (const q of ['how much do you cost', 'How much do you cost?', 'how much would you cost', 'how much will you cost us', 'you cost']) { const d = decide(q); check(d.id === 'direct' && d.by !== 'classifier', `"${q}" → ${d.id} (${d.by}), wanted the answer about rates, by the phrase`); }
+  // the same question in other words: "your", a name, "to hire", a unit of time. Each got the answer about model costs or "I don't know"
+  for (const q of ['your cost?', "what's your cost", 'whats your cost?', 'how much does dalin cost', 'how much would it cost to hire you', 'how much do u cost',
+    'how much do you cost per hour', 'how much do you cost a year', 'what would you cost per year', 'what do you cost per week', 'cost per hour']) {
+    const d = decide(q); check(d.id === 'direct' && d.by !== 'classifier', `"${q}" → ${d.id} (${d.by}), wanted the answer about rates, by the phrase`);
+  }
+  // the network was never shown these phrases, so its pick does not overrule one: in "and your cost" it reads the one word "cost"
+  const n = decide('and your cost'), pick = n.nn.best;
+  check(NN.ids[pick] !== 'direct' && n.nn.p[pick] >= R.KEYED_YIELD, `"and your cost" no longer has the network ${R.KEYED_YIELD} sure of another answer (${NN.ids[pick]} ${n.nn.p[pick].toFixed(2)}): the next check needs a question that does`);
+  check(n.id === 'direct' && n.by === 'keywords', `"and your cost" → ${n.id} (${n.by}), wanted the answer about rates, by the phrase`);
+  // typed alone, a phrase is an exact match like any keyword
+  for (const q of ['your cost?', 'you cost', 'cost to hire']) { const d = decide(q); check(d.id === 'direct' && d.by === 'exact match', `"${q}" → ${d.id} (${d.by}), wanted the answer about rates as an exact match`); }
+  // with another subject in the question the phrase settles nothing
+  for (const q of ['what does a gpu cost per hour', 'what did the gpu cluster cost', 'how much does fine-tuning cost per month', 'what does inference cost a month', 'how much does a week of training cost']) {
+    const d = decide(q); check(d.id !== 'direct', `"${q}" → ${d.id} (${d.by}): a question about what models cost got the answer about rates`);
+  }
   // the network is not trained on the phrase: the count of training pairs is the keywords, examples, practice and refusals, and no more
   check(R.PHRASES && Object.values(R.PHRASES).flat().every(p => !NN.examples.some(e => e[0] === p)), 'a router-only phrase is among the training pairs');
   for (const q of ['cost', 'how much does inference cost you', 'how did you cut llm costs', 'what did training cost']) { const d = decide(q); check(d.id === 'train', `"${q}" → ${d.id} (${d.by}), wanted the answer about model costs`); }
+});
+
+group('a keyword match gives way when the network is sure of a different answer', () => {
+  // every content word of each is a keyword of the first answer; the network is KEYED_YIELD or more sure of the second, at the page's start and the seven others
+  for (const [q, kw, id] of [["what's next for agents", 'agents', 'vision'], ['why would we want you on our team', 'team', 'fit'], ['companies you look up to', 'career', 'inspiration'], ['which databases do you use', 'postgres', 'stack']]) {
+    const d = decide(q);
+    check(d.keyed === kw, `the keywords of "${q}" point to ${d.keyed}, wanted ${kw}: the next check needs a question the keywords would answer`);
+    check(d.id === id && d.by === 'classifier' && d.p >= R.KEYED_YIELD, `"${q}" → ${d.id} (${d.by} ${d.p.toFixed(2)}), wanted ${id} from the network`);
+  }
 });
 
 group('the three thresholds are the ones the page and README.md state in words', () => {
@@ -367,8 +408,8 @@ group('the three thresholds are the ones the page and README.md state in words',
   said(here, 'the "How this works" section', /top pick wins if it is at least (\d+)% sure/, R.SURE, 'how sure the network must be to answer');
   said(readme, 'README.md', /\*\*Keywords\.\*\*[^\n]*unless the network is at least (\d+)% sure of a different one/, R.KEYED_YIELD, 'when the network overrules a keyword match');
   said(readme, 'README.md', /\*\*A skill by name\.\*\*[^\n]*unless the network is at least (\d+)% sure of one of its own/, R.SKILL_YIELD, "when the network overrules a skill's name");
-  said(readme, 'README.md', /\*\*A skill by name\.\*\*[^\n]*For an everyday word, typed alone or after "what about", the bar is (\d+)%/, R.KEYED_YIELD, 'the bar for an everyday word');
-  said(here, 'the "How this works" section', /\((\d+)% for an everyday word like "vision", alone or after "what about"\)/, R.KEYED_YIELD, 'the bar for an everyday word');
+  said(readme, 'README.md', /\*\*A skill by name\.\*\*[^\n]*For an everyday word, typed alone or after "what about", "how about", "tell me about" or "any", the bar is (\d+)%/, R.KEYED_YIELD, 'the bar for an everyday word');
+  said(here, 'the "How this works" section', /\((\d+)% for an everyday word like "vision", alone or after words like "what about"\)/, R.KEYED_YIELD, 'the bar for an everyday word');
   said(readme, 'README.md', /\*\*The classifier\.\*\* Its top pick, if that is at least (\d+)% likely/, R.SURE, 'how sure the network must be to answer');
   // and the refusal that quotes the same bar to the visitor
   said(S.KB_FALLBACK.unsure, 'the "not sure" reply', /below (\d+)% I'm wrong more often than right/, R.SURE, 'how sure the network must be to answer');
