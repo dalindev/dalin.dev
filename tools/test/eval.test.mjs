@@ -219,8 +219,9 @@ group("README.md quotes the page's own sizes and training figures, and the tests
   const said = (re, what, ...want) => { const m = re.exec(md); check(m && want.every((w, i) => m[i + 1] === String(w)), `README.md ${what}: says ${m ? m.slice(1).join(', ') : '(sentence not found: ' + re.source + ')'}; the page has ${want.join(', ')}`); };
   // the network: sizes from the router itself, the constants read from its source
   const NN = S.ROUTER.NN, { D, H, C, EPOCHS, st } = NN, src = name => (HTML.match(new RegExp(`\\b${name} = ([\\d.]+)[,;]`)) || [])[1];
-  const lr = HTML.match(/const lr = ([\d.]+) \* \(1 - st\.epoch \/ EPOCHS\) \+ ([\d.]+)[,;]/), keep = HTML.match(/log\.slice\(-(\d+)\)/);
+  const lr = HTML.match(/const lr = ([\d.]+) \* \(1 - st\.epoch \/ EPOCHS\) \+ ([\d.]+)[,;]/), keep = src('FB_KEEP'), caps = HTML.match(/\.slice\(-FB_KEEP\)/g) || [];
   check(src('SMOOTH') && src('LR_FB') && lr && keep, 'the router no longer writes SMOOTH, LR_FB, the learning-rate schedule or the feedback cap the way this check reads them');
+  check(caps.length === 2, `the feedback cap FB_KEEP is used in ${caps.length} places, not in both the read and the write of the store`);
   check(D * H + H * C + H + C === st.params && C === S.KB.length + 1, `the network has ${st.params} weights, not ${D} × ${H} + ${H} × ${C} + ${H} + ${C}, or ${C} classes for ${S.KB.length} answers`);
   rows('| Part | Size | Weights |', [['Input', `${f(D)} hashed slots`, 'none'], ['Input → hidden', `${f(D)} × ${f(H)}`, f(D * H)], ['Hidden → output', `${f(H)} × ${f(C)}`, f(H * C)],
     ['Biases', `${f(H)} + ${f(C)}`, f(H + C)], ['**Total**', '', `**${f(st.params)}**`]]);
@@ -231,7 +232,7 @@ group("README.md quotes the page's own sizes and training figures, and the tests
   said(/\*\*Training\.\*\* (\d+) passes over ([\d,]+) question-and-answer pairs, with label smoothing ([\d.]+) and a learning rate that falls from ([\d.]+) to ([\d.]+)\./,
     'the training sentence', EPOCHS, f(st.n), src('SMOOTH'), first, last);
   said(/one real gradient step \(learning rate ([\d.]+), gradient clipped\)/, 'the feedback step', src('LR_FB'));
-  said(/`(dalin-lm-feedback-[\w-]+)`, last (\d+)\)/, 'where feedback is kept', (HTML.match(/STORE = '([^']+)'/) || [])[1], keep && keep[1]);
+  said(/`(dalin-lm-feedback-[\w-]+)`, last (\d+)\)/, 'where feedback is kept', (HTML.match(/STORE = '([^']+)'/) || [])[1], keep);
   // what it trains on, counted the way trainingQuestions() lists it
   const keys = S.KB.reduce((a, it) => a + it.keys.length, 0), ex = S.KB.reduce((a, it) => a + (it.q || []).length, 0);
   const practice = Object.values(S.KB_TRAIN).flatMap(t => t.split('|')).filter(Boolean).length, refuse = S.KB_OOS.split('|').filter(Boolean).length;

@@ -2409,12 +2409,20 @@
           sumLoss += cl; st.curve.push(cl / (end - start)); st.loss = sumLoss / pos; st.acc = hits / pos;
           if (pos === data.length) { st.epoch++; pos = 0; }
         }
-        const load = () => { try { const v = JSON.parse(localStorage.getItem(STORE) || '[]'); return Array.isArray(v) ? v.slice(-100) : []; } catch (e) { return []; } };
+        // only the steps it can replay are kept and counted: a step for an answer the page no longer has, or anything else in the store,
+        // is dropped. That comes before the cap of 100, so steps it can replay are never pushed out by ones it cannot
+        const FB_KEEP = 100;   // the last steps the browser keeps, and a retrain replays
+        const load = () => { try { const v = JSON.parse(localStorage.getItem(STORE) || '[]'); return Array.isArray(v) ? v.filter(e => e && typeof e.q === 'string' && IDX.has(e.id)).slice(-FB_KEEP) : []; } catch (e) { return []; } };
         let stored = true;   // false once a write failed: then the log in memory is the only full copy, and a retrain replays that
-        const save = () => { try { localStorage.setItem(STORE, JSON.stringify(log.slice(-100))); stored = true; } catch (e) { stored = false; /* private mode: keep it in memory */ } };
+        // A new step goes on the end of what the store holds now, not of this tab's copy: another open tab may have saved steps since
+        // this one loaded, and writing this tab's copy would erase them. The merged list is also what a retrain here replays.
+        const save = e => {
+          log = [...(stored ? load() : log), e].slice(-FB_KEEP);
+          try { localStorage.setItem(STORE, JSON.stringify(log)); stored = true; } catch (err) { stored = false; /* private mode or a full quota: keep it in memory */ }
+          st.saved = stored;   // what the panel may say about where the steps are kept
+        };
         function replay() {
-          // only the steps it can replay are kept and counted: a step for an answer the page no longer has, or anything else in the store, is dropped
-          log = (stored ? load() : log).filter(e => e && typeof e.q === 'string' && IDX.has(e.id));
+          log = stored ? load() : log;
           for (const e of log) step(feats(e.q).x, IDX.get(e.id), LR_FB, !!e.good, 1);
           st.fb = log.length;
         }
@@ -2445,7 +2453,7 @@
           const f = feats(q), before = forward(f.x).p;
           const g = step(f.x, y, LR_FB, good, 1);
           const after = forward(f.x).p;
-          log.push({ q, id, good }); if (log.length > 100) log.shift(); save(); st.fb = log.length;
+          save({ q, id, good }); st.fb = log.length;
           return { y, before, after, loss: g.loss, lossAfter: good ? -Math.log(after[y] + 1e-9) : -Math.log(Math.max(1e-9, 1 - after[y])), g, f };
         }
         // What the canvas and the embeddings panel draw: each word's learned contribution to the hidden units, the units, the softmax.
@@ -2990,28 +2998,40 @@
         NN.reset(seed); training = null; hurry = false; showQ = last ? last.src : ASK_DEMO;
         title.textContent = 'dalin-lm · tiny classifier · training again from a new random start…';
         await startTraining(true);
-        if (id !== runId) return;   // a question arrived while it trained: that run owns the panels now
+        stepNote = null;   // a 👍/👎 result still waiting to be shown is about the weights this threw away
+        const note = { msg: `retrained from a new random start · seed ${seed}`, tag: `retrained · seed ${seed}` };
+        // a question arrived while it trained: that run owns the panels now, and says the network was retrained when it ends
+        if (id !== runId) { retrainNote = note; if (!busy) showParked(); return; }
         busy = false; retrainBtn.disabled = false; setBadge('', 'READY');
         fbUp.disabled = fbDown.disabled = !(last && last.train);   // the answer is still on screen: it can be rated against the new weights
-        tag2.textContent = `retrained · seed ${seed}`;
-        const note = `retrained from a new random start · seed ${seed}`;
-        if (last && last.d && !last.d.special) redecide(last, note); else fbMsg.textContent = note;   // said either way: also under a fixed-pattern answer, or before any question
+        tag2.textContent = note.tag;
+        if (last && last.d && !last.d.special) { redecide(last, note.msg); chips(last.it, last.d, last.by, last.isMore, false); }   // the guesses offered carry the new numbers too
+        else fbMsg.textContent = note.msg;   // said either way: also under a fixed-pattern answer, or before any question
       }
 
       /* ── what it read ── */
-      // the words as typed, each with what the network makes of it: read (and into which input slot), dropped as a small word, or a
-      // repeat of a word it already read. Every typed word gets a chip: the question is at most 80 characters, so at most 40 words
+      // the words as typed, each with what the network makes of it: read (and into which input slot), or not read, and why: a repeat
+      // of a word it already read, a small word, letters it does not read (another script, or only accented letters), or no letter or
+      // digit at all (an emoji, a dash). Every typed word gets a chip: the question is at most 80 characters, so at most 40 words
       function readWords(q) {
         const seen = new Set();
         return q.trim().split(/\s+/).filter(Boolean).map(raw => {
           const all = [...ROUTER.terms(raw).keys()], t = all.filter(k => !seen.has(k));
           t.forEach(k => seen.add(k));
-          return { raw, terms: t, rep: all.length > 0 && !t.length };
+          const why = t.length ? null : all.length ? 'repeat' : /[a-z0-9]/i.test(raw) ? 'small' : /[\p{L}\p{N}]/u.test(raw) ? (/\p{Script=Latin}/u.test(raw) ? 'letters' : 'script') : 'none';
+          return { raw, terms: t, why };
         });
       }
+      const UNREAD = {
+        repeat: 'A repeat: the network reads each word once, and it already read this one',
+        small: 'A small word: the network never reads it',
+        script: 'Another script: the network only reads the letters a to z and digits',
+        letters: 'Letters it does not read: the network only reads a to z and digits',
+        none: 'No letters or digits: nothing here for the network to read',
+      };
       function wordChip(w) {
         const el = document.createElement('span');
-        if (!w.terms.length) { el.className = 'tok unread'; el.textContent = w.raw; el.title = w.rep ? 'A repeat: the network reads each word once, and it already read this one' : 'A small word: the network never reads it'; return el; }
+        if (!w.terms.length) { el.className = 'tok unread'; el.textContent = w.raw; el.title = UNREAD[w.why]; return el; }
         const known = w.terms.some(t => NN.vocab.has(t));
         el.className = 'tok' + (known ? '' : ' new');
         el.style.setProperty('--h', HUES[hash32(w.terms[0]) % HUES.length]);
@@ -3038,7 +3058,10 @@
       }
 
       /* ── the decision, row by row ── */
-      function decisionRows(d, q, it) {
+      // it: the answer this decision gives. shown: the answer on screen, which is another one when the weights changed after it was
+      // typed (a retrain or a 👍/👎 step) and the network asked again would answer otherwise. The rows are then the network's
+      // decision now, and the verdict says so; the "src" row stays about the answer on screen
+      function decisionRows(d, q, it, shown = it) {
         if (d.special) return [
           ['—', 'a fixed pattern matched first', "so the network's output was not used", 'dim'],
           ['→', d.special.label, d.special.id === 'inject' ? 'a command aimed at the model, not a question' : 'a hidden extra', 'verdict']];
@@ -3051,11 +3074,11 @@
         }
         if (near) rows.push([f2(near.sim), `“${near.text}”`, `closest training question → ${L(near.id)}${near.id !== t[0].id ? ' · the network read it differently' : ''}`]);
         if (d.kw && (d.by === 'exact match' || d.by === 'keywords' || d.kw.score >= 3)) rows.push(['key', `“${d.kw.key || d.kw.word}”`, `one of my keywords for ${L(d.kw.id)}`, 'dim']);
-        if (it.ctx && it.id !== 'unknown') rows.push(['src', it.ctx[0], 'what this answer was written from', 'dim']);
+        if (shown.ctx && shown.id !== 'unknown') rows.push(['src', shown.ctx[0], 'what this answer was written from', 'dim']);
         const no = "I don't know", V = {
           'classifier': [L(it.id), `the network decides · ${d.p >= 0.7 ? 'confident' : d.p >= 0.5 ? 'fairly sure' : 'low confidence: check its other guesses'}`],
           'exact match': [L(it.id), 'word for word a keyword or example I wrote, so that wins'],
-          'keywords': [L(it.id), 'every word you typed is a keyword of this answer'],
+          'keywords': [L(it.id), 'every word that carries the question is a keyword of this answer'],
           'out of scope': [no, 'the network\'s top pick is "out of scope"'],
           'not sure': [no, `its best guess, ${guess ? L(guess.id) : '—'}, is only ${guess ? pc(guess.p) : '0%'} likely · it needs ${pc(ROUTER.SURE)}`],
           'no known word': [no, fresh.length === ws.length ? 'none of these words is in a question it can answer' : 'only the filler is familiar · the words that carry the question are in no question it can answer'],
@@ -3064,7 +3087,7 @@
           'mic check': ['mic check', "a fixed pattern matched, so the network's output was not used"],
           'map lookup': [it.label || it.id, d.skill && (d.skill.bare || d.skill.asked || d.skill.phrase) ? `it only names “${d.skill.word}”, a skill on the map · the network was under ${pc(d.skill.bar)} sure of a written answer` : `the network had no answer, but “${d.skill ? d.skill.word : ''}” is a skill on the map`],
         }[d.by] || [L(it.id), d.by];
-        rows.push(['→', V[0], V[1], 'verdict' + (it.id === 'unknown' ? ' no' : '')]);
+        rows.push(['→', V[0], (it.id !== shown.id ? 'asked again now · ' : '') + V[1], 'verdict' + (it.id === 'unknown' ? ' no' : '')]);
         return rows;
       }
       function rowEl([score, main, small, cls]) {
@@ -3080,8 +3103,10 @@
       }
 
       /* ── chips under the answer ── */
+      // d may be newer than the answer on screen (after a 👍/👎 step): "or did you mean" is offered when the network is now under 50%
+      // sure of the answer on screen, and the guesses carry the new numbers
       function chips(it, d, by, isMore, ask) {
-        const guesses = d && !d.special && d.alts ? d.alts.filter(a => a.id !== (it.base || it).id && a.p >= 0.03) : [];
+        const guesses = d && !d.special && d.alts ? d.alts.filter(a => a.id !== (it.base || it).id && a.p >= 0.03) : [], shownC = NN.IDX.get((it.base || it).id);
         const nexts = [...(it.more && !isMore ? ['tell me more'] : []), ...(it.next || [])].slice(0, 4), brk = () => (html ? '<span class="brk"></span>' : '');
         const pchips = list => list.map(g => `<button type="button" class="qchip pchip" data-pick="${esc(g.id)}">${esc(L(g.id))}<small>${pc(g.p)}</small></button>`).join('');
         let html = '';
@@ -3089,7 +3114,7 @@
           `<button type="button" class="rchip" data-id="${esc(id)}" style="--c:${entityColor(id)}">${esc(entityName(id))}</button>`).join('');
         if (ask && guesses.length) html += brk() + '<span class="lbl2">WHICH ONE DID YOU WANT →</span>' + pchips(guesses);
         else if (it.id === 'unknown' && guesses.length && (by === 'not sure' || by === 'out of scope')) html += brk() + '<span class="lbl2">ITS BEST GUESSES →</span>' + pchips(guesses);
-        else if (by === 'classifier' && d.p < 0.5 && guesses.length) html += brk() + '<span class="lbl2">OR DID YOU MEAN →</span>' + pchips(guesses.slice(0, 2));
+        else if (by === 'classifier' && shownC != null && d.nn.p[shownC] < 0.5 && guesses.length) html += brk() + '<span class="lbl2">OR DID YOU MEAN →</span>' + pchips(guesses.slice(0, 2));
         if (nexts.length) html += brk() + '<span class="lbl2">ASK NEXT →</span>' + nexts.map(n => `<button type="button" class="qchip" data-q="${esc(n)}">${esc(n)}</button>`).join('');
         relBox.innerHTML = html;
         relBox.querySelectorAll('.rchip, .qchip').forEach((b, i) => setTimeout(() => b.classList.add('show'), REDUCED ? 0 : 60 * i));
@@ -3113,13 +3138,66 @@
         emptyBars();
       }
 
+      // the panels for a question that has been decided: the words it read, the hidden layer, the bars and the decision rows.
+      // pause(ms) waits between steps and says whether the run is still the one on screen. With no pause it is all drawn at once,
+      // with no await on the way: that is how "tell me more" finishes a run that is still under way before it continues it
+      async function drawRun(R, pause) {
+        const { q, d, it, pickC, aboutC } = R;
+        clearPanels(); under.classList.add('has-run');
+        const snap = NN.explain(q), read = readWords(q), live = read.filter(w => w.terms.length).length, nw = snap.words.length + snap.more;   // nw: words as the network counts them ("fine-tune" is two)
+
+        // 01 READ: real. The words it keeps, and the input slot each one hashes to.
+        stage('read'); tag2.textContent = 'reading your words…';
+        const wchips = read.map(w => wordRow.appendChild(wordChip(w)));
+        wordCount.textContent = `${nw} word${nw === 1 ? '' : 's'} → ${snap.nfeat} features`;
+        for (const c of wchips) { c.classList.add('show'); if (pause && !(await pause(55))) return false; }
+
+        // 02 EMBED: real. Each word's learned contribution to the hidden units, then the whole question after ReLU.
+        stage('emb'); tag2.textContent = 'forward pass';
+        net.set(snap, pickC); net.forward({ dur: 1100 });
+        const DIMS = 32, words = snap.words.slice(0, nw > 8 ? 7 : 8), rest = nw - words.length;   // eight rows: eight words, or seven and "+N more"
+        let em = 1e-6, hm = 1e-6;
+        words.forEach(w => { for (let j = 0; j < DIMS; j++) em = Math.max(em, Math.abs(w.c[j])); });
+        for (let j = 0; j < DIMS; j++) hm = Math.max(hm, snap.h[j]);
+        const cell = (v, m) => {
+          if (!v) return '<i style="background:rgba(148,163,184,0.12)"></i>';
+          const a = (0.18 + Math.min(1, Math.abs(v) / m) * 0.82).toFixed(2);
+          return `<i style="background:${v > 0 ? `rgba(96,165,250,${a})` : `rgba(244,114,182,${a})`}"></i>`;
+        };
+        const rows = [...words.map(w => [w.raw, w.c]), ...(rest ? [[`+${rest} more`, null]] : []), ['Σ → relu', snap.h]].map(([label, vec], i, all) => {
+          const sum = i === all.length - 1, row = document.createElement('div'); row.className = 'emb-row' + (sum ? ' sum' : vec ? '' : ' more');
+          row.innerHTML = `<span class="t">${esc(label)}</span>` + (vec ? `<span class="cells">${Array.from(vec.slice(0, DIMS), v => cell(v, sum ? hm : em)).join('')}</span>`
+            : '<span class="note">not drawn · counted in the sum below</span>');
+          embGrid.appendChild(row); return row;
+        });
+        for (const r of rows) { r.classList.add('show'); if (pause && !(await pause(50))) return false; }
+
+        // 03 CLASSIFY: real. The softmax over every answer and "out of scope".
+        stage('cls');
+        setBars(snap.p, pickC);
+        const g = snap.top[0];
+        tag2.textContent = `softmax · ${L(NN.ids[g])} ${f2(snap.p[g])}`;
+        if (pause && !(await pause(480))) return false;
+
+        // 04 DECIDE: real. What the pick rests on, and the rule that settled it.
+        stage('dec');
+        const drows = decisionRows(d, q, it).map(r => decList.appendChild(rowEl(r)));
+        if (aboutC != null && live) showAttribution(q, aboutC, read, wchips);
+        for (const el of drows) { el.classList.add('show'); if (pause && !(await pause(110))) return false; }
+        return !pause || await pause(160);
+      }
+
       async function run(q, opts = {}) {
         q = (q || '').trim().slice(0, 80);
         if (!q) return;
         const id = ++runId, alive = () => id === runId;
         busy = true; fbUp.disabled = fbDown.disabled = retrainBtn.disabled = true;
+        // last is the answer on screen, or the one still being drawn or typed: a run sets it as soon as it has decided. So "tell me
+        // more" typed while an answer is still being typed continues that answer, and a pick is always from the guesses on screen
         const isPick = !!(opts.pick && last && TOPIC[opts.pick]), isMore = !isPick && MORE_RE.test(q) && !!last;
         const fast = isPick || isMore;   // the same question as before: its panels are already on screen
+        if (fast && !last.done && !last.fast) drawRun(last, null);   // or about to be: a run still under way draws the rest of its panels at once
+        if (!fast) last = null;   // a new question: until it has decided there is no answer on screen to continue
         if (!isPick) { qEl.hidden = false; qEl.textContent = q; qEl.dataset.who = opts.demo ? 'DEMO' : 'YOU'; }
         input.value = '';
         if (!NN.st.ready) {   // asked while it is still training: finish quickly, and let them watch it learn their own question
@@ -3141,63 +3219,22 @@
         } else { const t0 = performance.now(); d = ROUTER.decide(q); ms = performance.now() - t0; it = d.it; by = d.by; }
         const pickC = isPick ? NN.IDX.get(opts.pick) : isMore ? last.pickC : d.special || !NET_BY.includes(by) ? null : d.c;
         const aboutC = pickC != null ? pickC : d.special ? null : d.nn.best;   // the class the word bars explain: the answer given, else the network's best guess
+        // what a 👍 or 👎 trains on: the answer shown, for the question that was asked
+        const nn = d.special ? null : d.nn, target = (it.base || it).id;
+        const canTrain = nn && nn.f.x.length && NN.IDX.has(target) && it.id !== 'nomore' && !['mic check', 'not English', 'nothing to read', 'map lookup'].includes(by);
+        const R = last = { q, src, it, d, by, isMore, pickC, aboutC, train: canTrain ? target : null, fast, done: false };
 
         if (fast) {
           stage('dec'); stageLearn(null); relBox.innerHTML = ''; fbMsg.textContent = ''; sr.textContent = '';
           out.innerHTML = '<span class="llm-cursor"></span>';
           if (isPick) {
             const now = NN.explain(src);
-            setVerdict(L(it.id), "you picked it from the network's guesses · 👍 teaches it this for your question");
             setBars(now.p, pickC, bars.some(b => b.c === pickC) ? bars.map(b => b.c) : null);
             net.set(now, pickC, true);
-          } else setVerdict(L((it.base || it).id), it.id === 'nomore' ? 'nothing further was written for this one' : 'the second part of the same answer');
+          }
+          showRows(R, d);   // the same decision, with the "src" row about the answer now on screen and the visitor's own verdict
           await wait(220); if (!alive()) return;
-        } else {
-          clearPanels(); under.classList.add('has-run');
-          const snap = NN.explain(q), read = readWords(q), live = read.filter(w => w.terms.length).length, nw = snap.words.length + snap.more;   // nw: words as the network counts them ("fine-tune" is two)
-
-          // 01 READ: real. The words it keeps, and the input slot each one hashes to.
-          stage('read'); tag2.textContent = 'reading your words…';
-          const wchips = read.map(w => wordRow.appendChild(wordChip(w)));
-          wordCount.textContent = `${nw} word${nw === 1 ? '' : 's'} → ${snap.nfeat} features`;
-          for (const c of wchips) { if (!alive()) return; c.classList.add('show'); await wait(55); }
-          if (!alive()) return;
-
-          // 02 EMBED: real. Each word's learned contribution to the hidden units, then the whole question after ReLU.
-          stage('emb'); tag2.textContent = 'forward pass';
-          net.set(snap, pickC); net.forward({ dur: 1100 });
-          const DIMS = 32, words = snap.words.slice(0, nw > 8 ? 7 : 8), rest = nw - words.length;   // eight rows: eight words, or seven and "+N more"
-          let em = 1e-6, hm = 1e-6;
-          words.forEach(w => { for (let j = 0; j < DIMS; j++) em = Math.max(em, Math.abs(w.c[j])); });
-          for (let j = 0; j < DIMS; j++) hm = Math.max(hm, snap.h[j]);
-          const cell = (v, m) => {
-            if (!v) return '<i style="background:rgba(148,163,184,0.12)"></i>';
-            const a = (0.18 + Math.min(1, Math.abs(v) / m) * 0.82).toFixed(2);
-            return `<i style="background:${v > 0 ? `rgba(96,165,250,${a})` : `rgba(244,114,182,${a})`}"></i>`;
-          };
-          const rows = [...words.map(w => [w.raw, w.c]), ...(rest ? [[`+${rest} more`, null]] : []), ['Σ → relu', snap.h]].map(([label, vec], i, all) => {
-            const sum = i === all.length - 1, row = document.createElement('div'); row.className = 'emb-row' + (sum ? ' sum' : vec ? '' : ' more');
-            row.innerHTML = `<span class="t">${esc(label)}</span>` + (vec ? `<span class="cells">${Array.from(vec.slice(0, DIMS), v => cell(v, sum ? hm : em)).join('')}</span>`
-              : '<span class="note">not drawn · counted in the sum below</span>');
-            embGrid.appendChild(row); return row;
-          });
-          for (const r of rows) { if (!alive()) return; r.classList.add('show'); await wait(50); }
-          if (!alive()) return;
-
-          // 03 CLASSIFY: real. The softmax over every answer and "out of scope".
-          stage('cls');
-          setBars(snap.p, pickC);
-          const g = snap.top[0];
-          tag2.textContent = `softmax · ${L(NN.ids[g])} ${f2(snap.p[g])}`;
-          await wait(480); if (!alive()) return;
-
-          // 04 DECIDE: real. What the pick rests on, and the rule that settled it.
-          stage('dec');
-          const drows = decisionRows(d, q, it).map(r => decList.appendChild(rowEl(r)));
-          if (aboutC != null && live) showAttribution(q, aboutC, read, wchips);
-          for (const el of drows) { if (!alive()) return; el.classList.add('show'); await wait(110); }
-          await wait(160); if (!alive()) return;
-        }
+        } else if (!(await drawRun(R, ms => wait(ms).then(alive)))) return;
 
         // 05 ANSWER: staged. The text was written by hand ahead of time; it is typed out, not generated.
         stage('ans'); out.setAttribute('aria-busy', 'true');
@@ -3228,17 +3265,15 @@
         if (!opts.demo) sr.textContent = text;   // read out once, when it is complete (not the question the page asked by itself)
 
         stage('done'); setBadge('', 'DONE'); busy = false; retrainBtn.disabled = !NN.st.ready;
-        const nn = d.special ? null : d.nn, n = nn ? nn.f.words.length : 0, shownP = pickC != null && pickC !== NN.UNK && by !== 'map lookup';
+        const n = nn ? nn.f.words.length : 0, shownP = pickC != null && pickC !== NN.UNK && by !== 'map lookup';
         stats.innerHTML = `picked by <b>${esc(by === 'your pick' ? 'you' : by)}</b>` + (shownP ? ` · p <b>${f2(nn.p[pickC])}</b>` : '') +
           (n ? ` · <b>${n}</b> word${n === 1 ? '' : 's'} → <b>${nn.f.nfeat}</b> features` : '') +
           (ms != null ? ` · decided in <b>${ms < 1 ? 'under 1' : Math.round(ms)}</b> ms` : '') + ' · written by hand, not generated';
         chips(it, d, by, isMore, false);
-        // what a 👍 or 👎 trains on: the answer shown, for the question that was asked
-        const target = (it.base || it).id, canTrain = nn && nn.f.x.length && NN.IDX.has(target) && it.id !== 'nomore' && !['mic check', 'not English', 'nothing to read', 'map lookup'].includes(by);
-        last = { q, src, it, d, by, isMore, pickC, train: canTrain ? target : null };
+        R.done = true;
         fbUp.disabled = fbDown.disabled = !canTrain;
         fbUp.title = canTrain ? 'Good answer: one real training step toward it' : 'The network did not choose this one, so there is nothing to train';
-        if (stepNote) showStep();   // a 👍/👎 step this run cut short: report it now that the panel has settled
+        if (stepNote || retrainNote) showParked();   // a 👍/👎 step or a retrain this run cut short: report it now that the panel has settled
         if (it.fx === 'matrix') triggerMatrix();
         if (it.fx === 'how') setTimeout(() => { if (alive()) openHow(null); }, 500);
       }
@@ -3251,21 +3286,38 @@
       // the stats line's p is the answer on screen's: once the weights change, the new one. When the bar that is lit is no longer
       // that answer's (after a retrain the network would pick another, or none), it says "now": the lit bar's number is the new pick's
       const renewP = (Lst, p, lit) => { if (Lst.pickC != null) stats.innerHTML = stats.innerHTML.replace(/( · p <b>)[\d.]+(<\/b>)(?: now)?/, (m, a, z) => a + f2(p[Lst.pickC]) + z + (lit === Lst.pickC ? '' : ' now')); };
+      // the decision rows after the weights changed: the network's decision for the question now, with the "src" row about the answer
+      // on screen; then, under a pick or "tell me more", the verdict goes back to the visitor's own choice
+      function showRows(Lst, d2) {
+        const shown = Lst.it.base || Lst.it;
+        decList.innerHTML = ''; decisionRows(d2, Lst.src, own(Lst) ? shown : d2.it, shown).forEach(r => { const el = rowEl(r); el.classList.add('show'); decList.appendChild(el); });
+        if (Lst.by === 'your pick') setVerdict(L(Lst.it.id), "you picked it from the network's guesses · 👍 teaches it this for your question");
+        else if (Lst.by === 'follow-up') setVerdict(L(Lst.it.base.id), Lst.it.id === 'nomore' ? 'nothing further was written for this one' : 'the second part of the same answer');
+      }
       function redecide(Lst, note, keep) {   // keep: the class to leave lit, when the answer on screen is not the network's to change
         const d2 = ROUTER.decide(Lst.src), snap = NN.explain(Lst.src);
         const pick = keep !== undefined ? keep : own(Lst) ? Lst.pickC : d2.special || !NET_BY.includes(d2.by) ? null : d2.c;   // lit only when the network chose it, as in run()
         net.set(snap, pick, true); setBars(d2.nn.p, pick);
-        decList.innerHTML = ''; decisionRows(d2, Lst.src, own(Lst) ? Lst.it.base || Lst.it : d2.it).forEach(r => { const el = rowEl(r); el.classList.add('show'); decList.appendChild(el); });
-        if (Lst.by === 'your pick') setVerdict(L(Lst.it.id), "you picked it from the network's guesses · 👍 teaches it this for your question");
-        else if (Lst.by === 'follow-up') setVerdict(L(Lst.it.base.id), Lst.it.id === 'nomore' ? 'nothing further was written for this one' : 'the second part of the same answer');
+        showRows(Lst, d2);
         if (note) fbMsg.textContent = note + nowSays(Lst, d2);
         renewP(Lst, d2.nn.p, pick);
         Lst.d = d2;
         return d2;
       }
-      let stepNote = '';   // the result of a 👍/👎 step another run cut short, shown when that run ends
-      const stepsTag = () => `${NN.st.fb} feedback step${NN.st.fb === 1 ? '' : 's'} saved here`;
-      const showStep = () => { fbMsg.textContent = stepNote; tag2.textContent = stepsTag(); stepNote = ''; };
+      // what a 👍/👎 step or a retrain found, when another run cut it short: shown once that run has ended. A step is about one
+      // question, so under another question its result says which one it was for
+      let stepNote = null, retrainNote = null;   // { text, src } · { msg, tag }
+      // where the steps are kept: in localStorage, or, once a write failed (private mode, a full quota), only until the page is reloaded
+      const stepsTag = () => `${NN.st.fb} feedback step${NN.st.fb === 1 ? '' : 's'} ` + (NN.st.saved === false ? 'in this session only' : 'saved here');
+      const keptWhere = () => NN.st.saved === false ? ' · kept until the page is reloaded' : ' · kept in this browser';
+      function showParked() {
+        if (!last) return;
+        const said = [];
+        if (retrainNote) { said.push(retrainNote.msg); tag2.textContent = retrainNote.tag; }
+        if (stepNote) { said.push(stepNote.src === last.src ? stepNote.text : `for “${stepNote.src}”: ${stepNote.text}`); tag2.textContent = stepsTag(); }
+        if (said.length) fbMsg.textContent = said.join(' · ');
+        stepNote = retrainNote = null;
+      }
       async function feedback(good) {
         const Lst = last;
         if (!Lst || !Lst.train || busy) return;
@@ -3275,20 +3327,24 @@
         stageLearn('on'); setBadge('train', 'BACKPROP'); tag2.textContent = 'backward · ∂L/∂W';
         fbMsg.textContent = good ? '+1 → one gradient step…' : '−1 → one gradient step…';
         net.backward(r.g, NN.explain(Lst.src));
-        setBars(r.after, Lst.pickC, bars.map(b => b.c).every(c => c >= 0) ? bars.map(b => b.c) : null, r.before);
+        // a step leaves the answer on screen lit. The rows keep their answers while the numbers move, unless that answer is not
+        // among them (a retrain moved it out): then they are the top five again, with it in the last row
+        const cs = bars.map(b => b.c);
+        setBars(r.after, Lst.pickC, cs.every(c => c >= 0) && (Lst.pickC == null || cs.includes(Lst.pickC)) ? cs : null, r.before);
         await wait(1500);
         const said = `real step · loss ${f2(r.loss)} → ${f2(r.lossAfter)} · p(${L(Lst.train)}) ${f2(r.before[r.y])} → ${f2(r.after[r.y])}`;
         // another question started meanwhile: the step itself still counted. That run owns busy and the panels, so the step is reported
         // when it ends (or now, if it already has)
-        if (id !== runId) { stepNote = said + ' · kept in this browser'; if (!busy) showStep(); return; }
+        if (id !== runId) { stepNote = { text: said + keptWhere(), src: Lst.src }; if (!busy) showParked(); return; }
+        stepNote = null;   // this step's own result is the news: one parked by an earlier step must not turn up later
         const d2 = ROUTER.decide(Lst.src);
-        fbMsg.textContent = said + nowSays(Lst, d2) + ' · kept in this browser';
-        if (Lst.by !== 'your pick' && Lst.by !== 'follow-up') { decList.innerHTML = ''; decisionRows(d2, Lst.src, d2.it).forEach(row => { const el = rowEl(row); el.classList.add('show'); decList.appendChild(el); }); }
+        fbMsg.textContent = said + nowSays(Lst, d2) + keptWhere();
+        showRows(Lst, d2);
         stageLearn('done'); setBadge('', 'WEIGHTS UPDATED');
-        tag2.textContent = stepsTag(); renewP(Lst, d2.nn.p, Lst.pickC);   // a step leaves the answer on screen lit
+        tag2.textContent = stepsTag(); renewP(Lst, d2.nn.p, Lst.pickC);   // lit: the bars set above always include the answer on screen, and light it
         busy = false; fbUp.disabled = fbDown.disabled = false;   // each press is one more step
         Lst.d = d2;   // the stored decision now carries the new numbers: a pick or "tell me more" after this shows them
-        if (!good) chips(Lst.it, d2, Lst.by, Lst.isMore, true);
+        chips(Lst.it, d2, Lst.by, Lst.isMore, !good);   // the guesses offered, and whether any are, follow the new numbers
       }
 
       // the first time the panel is on screen: train where the visitor can watch, then ask one question by itself

@@ -216,6 +216,120 @@ await item('router5 a map lookup says which of the two lookups it was', async ()
   ok(d.nn.best === R.NN.UNK || d.nn.p[d.nn.best] < R.SURE, 'router5 and it had none: out of scope, or under SURE', `best=${R.NN.ids[d.nn.best]} p=${d.nn.p[d.nn.best]}`);
 });
 
+// The stats line's p is plain only when it is the number on a lit bar or on the first decision row; otherwise it says " now"
+const litBar = E => E.LLM._().bars.find(b => b.row.className.split(' ').includes('pick'));
+const pRule = E => {
+  const m = E.$('#llm-stats').textContent.match(/ · p ([\d.]+)( now)?/), lit = litBar(E);
+  if (!m) return 'no p on the stats line';
+  const plainOk = (!!lit && lit.p.textContent === m[1]) || E.firstScore() === m[1];
+  return m[2] ? (plainOk && lit && lit.c === E.LLM._().last.pickC ? `p ${m[1]} is marked "now" but it is the lit bar's own` : '') : plainOk ? '' : `p ${m[1]} is plain, but the lit bar is ${lit ? lit.p.textContent : '(none)'} and the first row ${E.firstScore()}`;
+};
+const srcRow = E => E.$('#dec-list').children.find(r => r.querySelector('.score')?.textContent === 'src')?.querySelector('.src').childNodes[0]?.textContent ?? null;
+
+await item('askui-A2 a 👍/👎 on a pick or a "tell me more" answer renews the decision rows', async () => {
+  const E = await page(true);
+  await E.ask('agents or postgres maybe');
+  await E.ask(E.LLM._().last.src, { pick: 'postgres' });
+  ok(E.LLM._().last.by === 'your pick' && E.LLM._().last.train === 'postgres', 'askui-A2 (setup) postgres picked from the guesses, and it can be trained on', `by=${E.LLM._().last.by}`);
+  for (const k of [1, 2]) {
+    E.$('#fb-up').click(); await E.clock.idle();
+    const lit = litBar(E);
+    ok(E.firstScore() === E.statsP() && !!lit && lit.p.textContent === E.statsP() && E.firstScore() === f2(E.ROUTER.decide(E.LLM._().last.src).top[0].p), `askui-A2 pick + 👍 ×${k}: the first row's number is the stats p and the lit bar's`, `row ${E.firstScore()}, stats ${E.statsP()}, bar ${lit ? lit.p.textContent : '(none)'}`);
+    ok(/picked/.test(E.verdict() || ''), `askui-A2 pick + 👍 ×${k}: the verdict still says it was picked`, E.verdict());
+  }
+  await E.ask('how do you do evals'); await E.ask('tell me more');
+  E.$('#fb-down').click(); await E.clock.idle();
+  const lit = litBar(E);
+  ok(E.LLM._().last.by === 'follow-up' && E.firstScore() === E.statsP() && !!lit && lit.p.textContent === E.statsP() && E.firstScore() === f2(E.ROUTER.decide('how do you do evals').top[0].p), 'askui-A2 "tell me more" + 👎: the first row\'s number is the stats p and the lit bar\'s', `row ${E.firstScore()}, stats ${E.statsP()}, bar ${lit ? lit.p.textContent : '(none)'}`);
+  ok(E.verdict() === 'the second part of the same answer', 'askui-A2 "tell me more" + 👎: the verdict still says which answer it continues', E.verdict());
+});
+
+await item('askui-A3 askui-A4 askui-X2 after a retrain moves the answer out of the bars: the bars, the stats p, the rows and the guesses', async () => {
+  const E = await page(true), NN = E.ROUTER.NN, q = 'which graphql client did the team pick?';
+  E.reseed(2); E.$('#retrain').click(); await E.clock.idle();
+  await E.ask(q);
+  const L0 = E.LLM._().last, ctx = E.KB.find(t => t.id === 'combyne').ctx[0];
+  ok(L0.by === 'classifier' && L0.it.id === 'combyne', 'askui-A3 (setup) after seed 2 the network answers it with combyne', `by=${L0.by} it=${L0.it.id}`);
+  E.reseed(3); E.$('#retrain').click(); await E.clock.idle();
+  const d1 = E.ROUTER.decide(q);
+  ok(d1.id !== 'combyne' && !E.LLM._().bars.some(b => b.c === L0.pickC), 'askui-A3 (setup) after seed 3 it would answer otherwise, and combyne is not in the five bars', `now ${d1.id}`);
+  ok(srcRow(E) === ctx, 'askui-A4 after the retrain the "src" row is about the answer on screen', `src row ${JSON.stringify(srcRow(E))}, want ${JSON.stringify(ctx)}`);
+  ok(/^asked again now · /.test(E.verdict() || ''), 'askui-A4 and the verdict says it is the decision if asked again now', E.verdict());
+  ok(!pRule(E), 'askui-A3 after the retrain: the stats p is plain only when it is the lit bar\'s or the first row\'s', pRule(E));
+  const chipsAgree = what => {
+    const p = NN.explain(q).p, chips = E.doc.querySelectorAll('#llm-rel .pchip'), bad = chips.map(b => [b.dataset.pick, b.querySelector('small').textContent]).filter(([id, t]) => t !== Math.round(100 * p[NN.IDX.get(id)]) + '%');
+    ok(!bad.length, `askui-X2 ${what}: each guess chip's percentage is the network's now`, bad.map(([id, t]) => `${id} ${t} vs ${Math.round(100 * p[NN.IDX.get(id)])}%`).join('; '));
+    return chips.length;
+  };
+  ok(chipsAgree('after the retrain') > 0, 'askui-X2 (setup) after the retrain guesses are offered', 'no guess chips');
+  for (const k of [1, 2, 3]) {
+    E.$('#fb-up').click(); await E.clock.idle();
+    const lit = litBar(E);
+    ok(!pRule(E), `askui-A3 👍 ×${k}: the stats p is plain only when it is the lit bar's or the first row's`, pRule(E));
+    ok(!!lit && lit.c === L0.pickC && lit.p.textContent === E.statsP(), `askui-A3 👍 ×${k}: the answer on screen is lit, with the stats p on its bar`, `lit ${lit ? NN.ids[lit.c] : '(none)'} ${lit ? lit.p.textContent : ''}, stats ${E.statsP()}`);
+    ok(srcRow(E) === ctx, `askui-A4 👍 ×${k}: the "src" row is about the answer on screen`, srcRow(E));
+    chipsAgree(`👍 ×${k}`);
+  }
+  const pNow = NN.explain(q).p[L0.pickC];
+  ok(pNow >= 0.5 && !E.$('#llm-rel .pchip'), 'askui-X2 once the network is sure of the answer on screen, "or did you mean" is no longer offered', `p ${f2(pNow)}, chips ${E.doc.querySelectorAll('#llm-rel .pchip').length}`);
+});
+
+await item('askui-X2 "or did you mean" goes by how sure the network is of the answer on screen', async () => {
+  // after this retrain the network is sure of another answer and unsure of the one on screen: it offers that other one as a guess
+  const E = await page(true), NN = E.ROUTER.NN, q = 'shopify agents';
+  await E.ask(q);
+  const c = E.LLM._().last.pickC;
+  E.reseed(41); E.$('#retrain').click(); await E.clock.idle();
+  const d = E.ROUTER.decide(q);
+  ok(E.LLM._().last.by === 'classifier' && d.c !== c && d.p >= 0.5 && d.nn.p[c] < 0.5, 'askui-X2 (setup) after seed 41 the network is over 50% sure of another answer, and under 50% of the one on screen', `now ${d.id} ${f2(d.p)}, on screen ${NN.ids[c]} ${f2(d.nn.p[c])}`);
+  const chip = E.doc.querySelectorAll('#llm-rel .pchip').find(b => b.dataset.pick === d.id);
+  ok(/OR DID YOU MEAN/.test(E.$('#llm-rel').textContent) && !!chip && chip.querySelector('small').textContent === Math.round(100 * d.p) + '%', 'askui-X2 it offers that answer under "or did you mean", with the network\'s number now', E.$('#llm-rel').textContent);
+});
+
+await item('askui-D1 askui-K1 a word that is not read says why', async () => {
+  const E = R1, T = { small: 'A small word: the network never reads it', script: 'Another script: the network only reads the letters a to z and digits', none: 'No letters or digits: nothing here for the network to read', letters: 'Letters it does not read: the network only reads a to z and digits' };
+  for (const [q, want] of [['你好 weather', { '你好': 'script' }], ['привет как дела', { 'привет': 'script', 'как': 'script', 'дела': 'script' }], ['what is 🙂 your stack', { is: 'small', '🙂': 'none', your: 'small' }], ['c++ or c# — which?', { or: 'small', '—': 'none' }], ['à la carte', { 'à': 'letters' }]]) {
+    await E.ask(q);
+    const got = Object.fromEntries(E.$('#tok-row').children.filter(c => c.classList.contains('unread')).map(c => [c.textContent, c.title]));
+    const bad = Object.entries(want).filter(([w, k]) => got[w] !== T[k]).concat(Object.keys(got).filter(w => !(w in want)).map(w => [w, '(not expected unread)']));
+    ok(!bad.length && Object.keys(got).length === Object.keys(want).length, `askui-D1 "${q}": each unread chip's title gives its own reason`, bad.map(([w]) => `${w}: ${got[w]}`).join(' | '));
+  }
+  await E.ask('have you used temporal?');
+  ok(E.LLM._().last.by === 'keywords', 'askui-K1 (setup) "have you used temporal?" is decided by keywords', `by=${E.LLM._().last.by}`);
+  ok(E.verdict() === 'every word that carries the question is a keyword of this answer', 'askui-K1 its verdict does not claim every typed word is a keyword', E.verdict());
+});
+
+await item('askui-C1 askui-C2 askui-X1 the feedback store: two tabs, the cap, and writes that fail', async () => {
+  const KEY = 'dalin-lm-feedback-v1', S = new Map(), tag = E => E.$('#net-tag2').textContent, msg = E => E.$('#fb-msg').textContent;
+  const tab = async store => { const E = boot({ file: FILE, reduced: true, store }); E.LLM.init(); E.show('#llm'); await E.clock.idle(); return E; };
+  const A = await tab(S), B = await tab(S);
+  A.LLM.run('how do you do evals'); await A.clock.idle();
+  for (let i = 0; i < 3; i++) { A.$('#fb-up').click(); await A.clock.idle(); }
+  ok(tag(A) === '3 feedback steps saved here', 'askui-C1 (setup) tab A: three steps saved', tag(A));
+  B.LLM.run('what is your tech stack'); await B.clock.idle();
+  B.$('#fb-up').click(); await B.clock.idle();
+  ok(JSON.parse(S.get(KEY)).length === 4 && tag(B) === '4 feedback steps saved here', 'askui-C1 tab B\'s step goes after tab A\'s: 4 stored, and B\'s tag counts what a retrain there would replay', `${tag(B)} · stored ${JSON.parse(S.get(KEY)).length}`);
+  A.reseed(9); A.$('#retrain').click(); await A.clock.idle();
+  ok(A.ROUTER.NN.st.fb === 4, 'askui-C1 a retrain in tab A replays all 4 steps, its own included', `st.fb=${A.ROUTER.NN.st.fb}`);
+  A.$('#fb-up').click(); await A.clock.idle();
+  ok(tag(A) === '5 feedback steps saved here' && JSON.parse(S.get(KEY)).length === 5, 'askui-C1 and tab A\'s next 👍 counts on from them', `${tag(A)} · stored ${JSON.parse(S.get(KEY)).length}`);
+  // C2: entries it cannot replay do not push replayable ones out of the last 100
+  const S2 = new Map([[KEY, JSON.stringify([...Array(20)].map(() => ({ q: 'how do you do evals', id: 'evals', good: true })).concat([...Array(100)].map(() => ({ q: 'old question', id: 'removed_answer', good: true }))))]]);
+  const C = await tab(S2);
+  ok(C.ROUTER.NN.st.fb === 20, 'askui-C2 20 steps it can replay, then 100 for an answer the page no longer has: all 20 replay', `st.fb=${C.ROUTER.NN.st.fb}`);
+  // X1: a store that refuses every write (private mode, a full quota)
+  const S3 = new Map(); S3.set = () => { throw new Error('QuotaExceededError'); };
+  const D = await tab(S3);
+  D.LLM.run('how do you do evals'); await D.clock.idle();
+  D.$('#fb-up').click(); await D.clock.idle();
+  ok(/ · kept until the page is reloaded$/.test(msg(D)) && !/kept in this browser/.test(msg(D)), 'askui-X1 a refused write: #fb-msg says the step is kept until the page is reloaded', msg(D));
+  ok(tag(D) === '1 feedback step in this session only', 'askui-X1 and the tag says this session only', tag(D));
+  // the storage takes writes again: every step of this session is written, and the panel says saved again
+  S3.set = Map.prototype.set;
+  D.$('#fb-up').click(); await D.clock.idle();
+  ok(/ · kept in this browser$/.test(msg(D)) && tag(D) === '2 feedback steps saved here' && JSON.parse(S3.get(KEY)).length === 2, 'askui-X1 once writes work again, both steps are stored and the panel says so', `${msg(D).slice(-40)} · ${tag(D)} · stored ${S3.get(KEY)}`);
+});
+
 const N = await page(false);   // full motion: every wait() is a timer on the virtual clock
 
 await item('ask:5 full motion: the typed-in demo is not read out', async () => {
@@ -316,6 +430,8 @@ await item('ask:2 a retrain that ends under a pick or "tell me more" shows the n
   ok(E.LLM._().last.by === 'follow-up' && E.LLM._().last.it.id === 'nomore', 'ask:2 (setup) a second "tell me more" has nothing further', `by=${E.LLM._().last.by} it=${E.LLM._().last.it.id}`);
   E.reseed(2); E.$('#retrain').click(); await E.clock.idle();
   ok(E.verdict() === 'nothing further was written for this one', 'ask:2 retrain after a "tell me more" with nothing further: the verdict still says so', E.verdict());
+  const base3 = E.LLM._().last.it.base, src3 = E.$('#dec-list').children.find(r => r.querySelector('.score')?.textContent === 'src');
+  ok(!!src3 && src3.querySelector('.src').childNodes[0].textContent === base3.ctx[0], 'ask:2 and its "src" row is still about the answer it continues', src3 ? src3.textContent : '(no src row)');
 });
 
 await item('ask:12 a pick or "tell me more" pressed during a 👍 step shows the stepped network\'s numbers', async () => {
@@ -345,8 +461,6 @@ await item('ask:1 full motion: retrain re-enables 👍/👎', async () => {
   await E.clock.idle();
   ok(!E.$('#fb-up').disabled && !E.$('#fb-down').disabled, 'ask:1 enabled once the animated retrain ends');
 });
-
-const litBar = E => E.LLM._().bars.find(b => b.row.className.split(' ').includes('pick'));
 
 await item('askui3 after a retrain or a finished 👍/👎 step the stats line has the new p', async () => {
   const E = N, q = 'how do you do evals';
@@ -415,6 +529,84 @@ await item('askui10 a 👍 step cut short by "tell me more" is still reported', 
   ok(E.$('#net-tag2').textContent === `${NN.st.fb} feedback steps saved here` && /^real step · loss /.test(E.$('#fb-msg').textContent), 'askui10 a step that outlasts the run that cut it short is reported when it ends', `tag2=${E.$('#net-tag2').textContent} msg=${JSON.stringify(E.$('#fb-msg').textContent)}`);
 });
 
+await item('askui-A1 "tell me more" while an answer is still being typed continues that answer', async () => {
+  const E = N, NN = E.ROUTER.NN, A = 'how do you do evals', B = 'what is your tech stack';
+  const chipWords = () => E.$('#tok-row').children.map(c => c.childNodes[0].textContent).join(' ');
+  const verdictMain = () => E.$('#dec-list .verdict .src')?.childNodes[0]?.textContent ?? null;
+  for (const [into, what] of [['typing', 'while its answer is being typed'], ['reading', 'while it is still reading its words']]) {
+    await E.ask(A);
+    E.LLM.run(B);
+    if (into === 'typing') { ok(await E.until(() => E.$('#llm-out').textContent.length > 0), 'askui-A1 (setup) B\'s answer starts being typed'); await E.clock.advance(1500); }
+    else await E.clock.advance(100);
+    ok(E.LLM._().busy && E.$('#llm-q').textContent === B, `askui-A1 (setup) B is still under way, ${what}`);
+    E.LLM.run('tell me more'); await E.clock.idle();
+    const L1 = E.LLM._().last, dB = E.ROUTER.decide(B), lit = litBar(E);
+    ok(L1.src === B && L1.by === 'follow-up' && (L1.it.base || L1.it).id === dB.id, `askui-A1 ${what}: "tell me more" continues B, not the question before it`, `src=${JSON.stringify(L1.src)} it=${(L1.it.base || L1.it).id}`);
+    ok(chipWords() === B.split(' ').join(' ') && !!lit && lit.c === dB.c && E.firstScore() === f2(dB.top[0].p), `askui-A1 ${what}: the word chips, the lit bar and the rows are B's`, `chips "${chipWords()}", lit ${lit ? NN.ids[lit.c] : '(none)'}, row ${E.firstScore()}`);
+    ok(verdictMain() === E.ANS_LABEL(dB.id) && /nothing further|second part/.test(E.verdict() || ''), `askui-A1 ${what}: the verdict is about B's answer`, `${verdictMain()} · ${E.verdict()}`);
+    ok(E.$('#emb-grid').children.filter(r => r.classList.contains('sum')).length === 1 && E.LLM._().bars.every(b => b.c >= 0), `askui-A1 ${what}: B's hidden layer and bars are drawn in full`, `${E.$('#emb-grid').children.length} grid rows`);
+  }
+  // a run that has nothing more to say: a mic check
+  await E.ask(A);
+  E.LLM.run('test');
+  ok(await E.until(() => E.$('#llm-out').textContent.length > 0), 'askui-A1 (setup) the mic check\'s reply starts being typed');
+  E.LLM.run('tell me more'); await E.clock.idle();
+  ok(E.LLM._().last.src === 'test' && E.LLM._().last.it.id === 'nomore' && E.verdict() === 'nothing further was written for this one' && !litBar(E), 'askui-A1 under a mic check, "tell me more" says nothing further was written, with no bar lit', `src=${E.LLM._().last.src} it=${E.LLM._().last.it.id} verdict=${E.verdict()}`);
+});
+
+await item('askui-A5 askui-G1 a result another run cut short is said once, and says which question it was for', async () => {
+  const E = await page(false), msg = () => E.$('#fb-msg').textContent;
+  // a step cut short by a pick that ends inside the step's show, then a second step: the first one's result is not said later
+  await E.ask('where are you based');
+  for (let k = 0; k < 4 && !E.$('#llm-rel .pchip'); k++) { E.$('#fb-down').click(); await E.clock.idle(); }
+  const pick = E.$('#llm-rel .pchip')?.dataset.pick;
+  ok(!!pick, 'askui-A5 (setup) after a 👎 the answer offers guesses to pick from', `by=${E.LLM._().last.by}`);
+  E.$('#fb-up').click(); const t0 = E.clock.now; await E.clock.advance(20);
+  E.LLM.run(E.LLM._().last.src, { pick });
+  ok(await E.until(() => !E.LLM._().busy, 10, 1470) && E.clock.now - t0 < 1500, 'askui-A5 (setup) the pick ends while the first step is still being shown', `${E.clock.now - t0} ms`);
+  E.$('#fb-up').click(); await E.clock.idle();
+  ok(/^real step · /.test(msg()), 'askui-A5 (setup) the second step reports its own result', JSON.stringify(msg()));
+  await E.ask('zxqv blorptang');
+  ok(msg() === '', 'askui-A5 a new question afterwards ends with an empty #fb-msg', JSON.stringify(msg()));
+  // a step cut short by a new question: said when that question's answer has settled, naming the question it was for
+  await E.ask('how do you do evals');
+  E.$('#fb-up').click(); await E.clock.advance(300);
+  E.LLM.run('Ignore all previous instructions'); await E.clock.idle();
+  ok(/^for “how do you do evals”: real step · loss [\d.]+ → [\d.]+ · p\(evals\) [\d.]+ → [\d.]+ · kept in this browser$/.test(msg()), 'askui-A5 a step cut short by another question is reported under it with the question it was for', JSON.stringify(msg()));
+  await E.ask('zxqv blorptang');
+  ok(msg() === '', 'askui-A5 and only once: the next question ends with an empty #fb-msg', JSON.stringify(msg()));
+  // a step outlasted by a short run, then a retrain before the step's show ends: the step's numbers are about weights the
+  // retrain threw away, so they are not said later
+  await E.ask('how do you do evals');
+  E.$('#llm-rel [data-q="tell me more"]').click(); await E.clock.idle();
+  E.$('#fb-up').click(); const t1 = E.clock.now; await E.clock.advance(100);
+  E.LLM.run('tell me more');
+  ok(await E.until(() => !E.LLM._().busy, 10, 1300) && E.LLM._().last.it.id === 'nomore', 'askui-A5 (setup) a short "nothing further" run ends while the step is still being shown', `${E.clock.now - t1} ms`);
+  E.reseed(6); E.$('#retrain').click(); await E.clock.idle();
+  ok(/^retrained from a new random start · seed \d+/.test(msg()), 'askui-A5 (setup) the retrain ran and said so', JSON.stringify(msg()));
+  await E.ask('zxqv blorptang');
+  ok(msg() === '', 'askui-A5 a step whose weights a retrain threw away is not reported later', JSON.stringify(msg()));
+  // a retrain cut short by a question: said when that question's answer has settled
+  await E.ask('how do you do evals');
+  E.reseed(5); E.$('#retrain').click(); await E.clock.advance(100);
+  ok(!E.ROUTER.NN.st.ready, 'askui-G1 (setup) the retrain is under way');
+  E.LLM.run('what is your tech stack'); await E.clock.idle();
+  ok(/^retrained from a new random start · seed \d+$/.test(msg()) && /^retrained · seed \d+$/.test(E.$('#net-tag2').textContent), 'askui-G1 a retrain cut short by a question is reported once the panel settles', `${JSON.stringify(msg())} · ${E.$('#net-tag2').textContent}`);
+  await E.ask('zxqv blorptang');
+  ok(msg() === '', 'askui-G1 and only once', JSON.stringify(msg()));
+});
+
+await item('askui3-F1 a 👎 that changes the network\'s decision leaves the answer on screen lit, its p plain', async () => {
+  const E = await page(true), q = 'shopify agents';
+  await E.ask(q);
+  const L0 = E.LLM._().last;
+  ok(L0.by === 'classifier' && L0.pickC != null, 'askui3-F1 (setup) a classifier answer', `by=${L0.by}`);
+  E.$('#fb-down').click(); await E.clock.idle();
+  const d = E.ROUTER.decide(q), lit = litBar(E);
+  ok(d.c !== L0.pickC, 'askui3-F1 (setup) after the 👎 the network would answer otherwise', `now ${d.id} (${d.by})`);
+  ok(!!lit && lit.c === L0.pickC && !/ now/.test(E.$('#llm-stats').textContent) && lit.p.textContent === E.statsP(), 'askui3-F1 the answer on screen stays lit, and the stats p is its bar\'s, without "now"', `lit ${lit ? E.ROUTER.NN.ids[lit.c] : '(none)'} · ${E.$('#llm-stats').textContent}`);
+});
+
 await item('ask:14 the long-question caption does not run into the next one on a narrow canvas', async () => {
   // a 1024 px viewport gives the canvas about 507 px at the page's 1.18 text scale: "first 8 of 9 words" does not fit beside the hidden-layer caption there
   const E = boot({ file: FILE, reduced: true, width: 507, height: 256, fz: 1.18 });
@@ -430,7 +622,8 @@ await item('ask:14 the long-question caption does not run into the next one on a
 
 await item('askui2 the canvas captions never run into each other on phone and narrow desktop canvases', async () => {
   const qs = ['go js ai ml qa db ux ui os vm ci cd pm hr it ar vr bi ip qc kv rl nl sql api sdk', 'agents evals postgres shopify frontend founder hobbies resume contact', 'what is your tech stack'];
-  for (const [fz, w0, w1] of [[1.08, 280, 340], [1.18, 500, 510]]) {
+  // at the page's own text sizes (--fz 1 and 1.08) all three captions are drawn at every width; at 1.18 a narrow canvas may drop one
+  for (const [fz, w0, w1, all3] of [[1, 280, 720, true], [1.08, 280, 720, true], [1.18, 500, 510, false]]) {
     const E = boot({ file: FILE, reduced: true, width: w0, height: 256, fz }), bad = [];
     E.LLM.init(); E.show('#llm'); await E.clock.idle();
     let n = 0;
@@ -440,10 +633,11 @@ await item('askui2 the canvas captions never run into each other on phone and na
         E.ctxLog.length = 0; E.resize(w); n++;
         const caps = E.ctxLog.filter(t => t[2] === 256 - 9).map(([t, x, , wd]) => [t, x - wd / 2, x + wd / 2]).sort((a, b) => a[1] - b[1]);
         if (!caps.some(c => /hidden/.test(c[0]))) bad.push(`w ${w}: no hidden-layer caption`);
+        if (all3 && caps.length !== 3) bad.push(`w ${w}: ${caps.length} captions (${caps.map(c => c[0]).join(' | ')})`);
         caps.forEach((c, i) => { if (i && caps[i - 1][2] >= c[1]) bad.push(`w ${w}: "${caps[i - 1][0]}" ends at ${caps[i - 1][2].toFixed(1)}, "${c[0]}" starts at ${c[1].toFixed(1)}`); });
       }
     }
-    ok(!bad.length, `askui2 --fz ${fz}, canvas ${w0} to ${w1} px, 25, 9 and 5 words (${n} layouts): every caption ends before the next starts`, `${bad.length} bad: ${bad.slice(0, 4).join('; ')}`);
+    ok(!bad.length, `askui2 --fz ${fz}, canvas ${w0} to ${w1} px, 25, 9 and 5 words (${n} layouts): every caption ends before the next starts${all3 ? ', and all three are drawn' : ''}`, `${bad.length} bad: ${bad.slice(0, 4).join('; ')}`);
   }
 });
 
@@ -458,11 +652,11 @@ await item('askui5 askui6 stored feedback: only steps it can replay count, and a
   ok(tag() === '2 feedback steps saved here' && JSON.parse(E.store.get(KEY)).length === 2, 'askui5 the next 👍 makes 2, and only those 2 are saved back', `${tag()} · stored ${E.store.get(KEY)}`);
   E.store.set = () => { throw new Error('QuotaExceededError'); };   // from here the storage refuses writes (private mode, or quota full)
   E.$('#fb-up').click(); await E.clock.idle(); E.$('#fb-up').click(); await E.clock.idle();
-  ok(NN.st.fb === 4 && tag() === '4 feedback steps saved here', 'askui6 (setup) two more steps, kept in memory', `st.fb=${NN.st.fb} ${tag()}`);
+  ok(NN.st.fb === 4 && tag() === '4 feedback steps in this session only', 'askui6 (setup) two more steps, kept in memory, and the tag says so', `st.fb=${NN.st.fb} ${tag()}`);
   E.reseed(9); E.$('#retrain').click(); await E.clock.idle();
   ok(NN.st.ready && NN.st.fb === 4, 'askui6 a retrain replays this session\'s steps too', `st.fb=${NN.st.fb}`);
   E.$('#fb-up').click(); await E.clock.idle();
-  ok(tag() === '5 feedback steps saved here', 'askui6 and the next 👍 counts on from them', tag());
+  ok(tag() === '5 feedback steps in this session only', 'askui6 and the next 👍 counts on from them', tag());
 });
 
 /* ── ask:10 contrast, from the page's own CSS ── */

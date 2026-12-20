@@ -165,7 +165,8 @@ export function makeClock() {
 
 /* ── boot the page's scripts ── */
 // width, height: the size every element reports (the canvas takes its own from it) · fz: the page's --fz text scale
-export function boot({ file, reduced = false, seed = 7, width = 600, height = 360, fz = 1 } = {}) {
+// store: the Map behind localStorage; pass one Map to two pages to have two tabs of the same browser
+export function boot({ file, reduced = false, seed = 7, width = 600, height = 360, fz = 1, store = new Map() } = {}) {
   const html = fs.readFileSync(file, 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   const find = (what, f) => { const s = scripts.find(f); if (!s) throw new Error(what + ' not found'); return s; };
@@ -187,7 +188,6 @@ export function boot({ file, reduced = false, seed = 7, width = 600, height = 36
   const winL = {};
   const matchMedia = q => ({ matches: /prefers-reduced-motion/.test(q) ? reduced : false, addEventListener() {} });
   const win = { devicePixelRatio: 1, innerWidth: 1440, innerHeight: 900, matchMedia, IntersectionObserver, addEventListener(t, f) { (winL[t] ||= []).push(f); } };
-  const store = new Map();
   const localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   let r = seed >>> 0;
   const M = Object.create(Math); M.random = () => { r = (r * 1664525 + 1013904223) >>> 0; return r / 4294967296; };   // retrain seeds come from here

@@ -37,7 +37,7 @@ A feed-forward classifier, trained in plain JavaScript when the page loads.
 - **Output.** A softmax over 45 classes: my 44 answers and one "out of scope".
 - **Training.** 6 passes over 6,071 question-and-answer pairs, with label smoothing 0.1 and a learning rate that falls from 0.32 to 0.07. That is between half a second and a second of compute on a laptop; the panel's title bar shows what it took on yours. On load it is paced over a second or two so the loss curve can be watched falling; ask a question meanwhile and it finishes at once.
 - **A seeded start.** The random start is seeded, so every load trains the same network and the published score can be reproduced. `↻ retrain` throws the weights away and trains again from a fresh random seed.
-- **Feedback.** 👍 and 👎 each run one real gradient step (learning rate 0.04, gradient clipped) on the question just asked. The steps are kept in `localStorage` (`dalin-lm-feedback-v1`, last 100) and replayed after training on the next visit. They never leave the browser.
+- **Feedback.** 👍 and 👎 each run one real gradient step (learning rate 0.04, gradient clipped) on the question just asked. The steps are kept in `localStorage` (`dalin-lm-feedback-v1`, last 100) and replayed after training, on the next visit and after a retrain. A step made in another open tab is added to the same list, not written over. If the browser refuses the write (private mode, a full quota), the panel says the steps are kept only until the page is reloaded. They never leave the browser.
 
 #### What it trains on
 
@@ -143,7 +143,7 @@ Every scoring is a look at the totals, so the test is a little less blind each t
 | Training-loss curve | Real, from the run that just happened. Each point is the mean loss of six batches, 95 points in all |
 | Words read, input slots, the bar under each word | Real. The bar is how far log p(answer) falls when that word is left out. A one-word question has nothing to leave out, so its bar is simply full |
 | Hidden-layer grid | Real: the learned contribution of each word, then the whole question after ReLU. It has room for eight words; a longer question shows the first seven and a "+N more" row |
-| Decision rows, closest training question | Real |
+| Decision rows, closest training question | Real. After a retrain or a 👍/👎 step they show the network's decision now. When that is no longer the answer on screen, the verdict says "asked again now", and the "src" row stays about the answer on screen |
 | 👍 / 👎 | Real, one gradient step each; the bars show the change |
 | The answer being typed out | Staged. The text is fixed; nothing is generated |
 
@@ -152,10 +152,10 @@ Asking "is this a real LLM?" or "how does this work?" gets this same explanation
 #### Other details
 
 - The page trains, then asks `what have you built with AI?` once by itself as a demo.
-- Every answer ends with "Ask next" chips (`KB_NEXT`), and "tell me more" gives a deeper second answer where one exists (`KB_MORE`).
+- Every answer ends with "Ask next" chips (`KB_NEXT`), and "tell me more" gives a deeper second answer where one exists (`KB_MORE`). Typed while an answer is still appearing, it continues that answer: the panel finishes drawing it at once, then types the second part.
 - Salary, visa, notice period and similar questions get an honest "let's talk directly" answer.
 - A refusal still links to the map entry for any skill the question named.
-- An answer to a visitor's question is announced to screen readers once, and so is the result of a 👍, a 👎 or a retrain. The page's own demo question is not read out.
+- An answer to a visitor's question is announced to screen readers once, and so is the result of a 👍, a 👎 or a retrain. When another question cuts a step or a retrain short, its result is announced once that question's answer is complete, and a step's result shown under a different question names the question it was for. The page's own demo question is not read out.
 - Under reduced motion nothing animates: the demo question and its answer simply appear.
 
 ### 02 · The agent office
