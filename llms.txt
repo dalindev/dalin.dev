@@ -510,11 +510,11 @@ Ask me about Dalin's work in plain words. Good ones to start with: AI, agents, G
 
 ### How does this work?
 
-Short version: one real part, one staged part. A small neural network, about half a million weights, trained in your browser when this page loaded. It reads your words and picks which of 44 hand-written answers fits, or says it doesn't know. If you type one of Dalin's own keywords word for word, that answer wins outright (a bare "test" is taken as a mic check). The staged part is the typing: the answers were written ahead of time from his resume and notes, so nothing is generated. [How it works ↓](https://dalin.dev/#how) walks through each step.
+Short version: one real part, one staged part. A small neural network, about half a million weights, trained in your browser when this page loaded. It reads your words and picks which of 44 hand-written answers fits, or says it doesn't know. If you type one of Dalin's own keywords word for word, that answer wins outright (a bare "test" is taken as a mic check). The staged part is the typing: the answers were written ahead of time from his resume and notes, so nothing is generated. [How it works](https://dalin.dev/#how) walks through each step.
 
 ### Is this a real LLM?
 
-No, and I'd rather be upfront about it. I'm a classifier, not a language model: a small neural network that trained in your browser when this page loaded, and whose only job is to choose one of 44 answers Dalin wrote ahead of time. The network, its probabilities, and the thumbs-up gradient step are all real. There's no API call, and nothing you type leaves your browser. I can't invent facts, but I can still pick the wrong answer, about 10 times in 100 on a blind test. The real models are Dalin's day job: self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost. [How it works ↓](https://dalin.dev/#how)
+No, and I'd rather be upfront about it. I'm a classifier, not a language model: a small neural network that trained in your browser when this page loaded, and whose only job is to choose one of 44 answers Dalin wrote ahead of time. The network, its probabilities, and the thumbs-up gradient step are all real. There's no API call, and nothing you type leaves your browser. I can't invent facts, but I can still pick the wrong answer, about 10 times in 100 on a blind test. The real models are Dalin's day job: self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost. [How it works](https://dalin.dev/#how)
 
 ### What were you trained on?
 

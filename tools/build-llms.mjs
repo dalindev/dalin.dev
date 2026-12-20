@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://dalin.dev';
 // An answer is written for the page, and llms.txt is read somewhere else. A link inside the site ("[How it works ↓](#how)",
-// "(Dalin_Huang_Resume_2026.pdf)") has to name the site. "The office below" points at a part of the page the text file does not
+// "(Dalin_Huang_Resume_2026.pdf)") has to name the site, and loses the arrow that points down a page the reader is not on. "The office below" points at a part of the page the text file does not
 // have: it becomes a link to that part of the page. "The Experience section below" is in llms.txt too, but above the answers.
-// tools/test/head.test.mjs fails on any " below" left in the answers, so a new one gets a line here.
+// tools/test/head.test.mjs fails on any "below" left in the answers, so a new one gets a line here.
 const PLACES = { 'office': 'office', 'knowledge map': 'map', '👍 button': 'ask' };
-export const onPage = t => t.replace(/\]\((?![a-z][\w+.-]*:)\/?/gi, `](${SITE}/`)
+export const onPage = t => t.replace(/\s*↓\s*\]\(/g, '](').replace(/\]\((?![a-z][\w+.-]*:)\/?/gi, `](${SITE}/`)
   .replace(/\b([Tt]he) (office|knowledge map|👍 button) below\b/g, (m, the, place) => `${the} ${place} on the page (${SITE}/#${PLACES[place]})`)
   .replace(/\b([Tt]he) Experience section below\b/g, '$1 Experience section above');
 

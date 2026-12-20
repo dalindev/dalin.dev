@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadPage, loadSets, score, selfTest, shown, SHOWN_MIN, overlaps, norm, expected, drift, literal, quoted, trainingQuestions, scoreRows, readmeProblems } from '../eval.mjs';
+import { loadPage, loadSets, score, selfTest, shown, SHOWN_MIN, overlaps, norm, expected, drift, literal, quoted, trainingQuestions, scoreRows, readmeProblems, wordShares } from '../eval.mjs';
 import { readmeProblems as baselineProblems } from '../baseline.mjs';
 
 const FILE = process.argv[2] || fileURLToPath(new URL('../../index.html', import.meta.url));
@@ -196,6 +196,7 @@ group('README.md quotes the numbers KB_SCORE holds', () => {
     const runs = +lines[head].match(/average of (\d+) starts/)[1], rows = [];
     check(runs === K.runs, `README's score table averages ${runs} starts, KB_SCORE.runs is ${K.runs}`);
     for (let i = head + 2; (lines[i] || '').startsWith('|'); i++) rows.push(cells(lines[i]));
+    check(new Set(rows.map(r => r[0])).size === rows.length, `README's score table has a row twice: ${rows.map(r => r[0]).filter((l, i, a) => a.indexOf(l) !== i).join(', ')}`);
     for (const [label, k] of [['Right answer', 'right'], ['Wrong answer', 'wrong'], ["Refused, or said it wasn't sure", 'unsure'], [`Refused, of the ${K.oos} it should refuse`, 'refused']]) {
       const row = rows.find(r => r[0] === label);
       check(row && pct(row[2]) === K[k] && pct(row[3]) === K.avg[k], row ? `README "${label}" says ${row[2]} as loaded and ${row[3]} on average; KB_SCORE has ${K[k]}% and ${K.avg[k]}%` : `README's score table has no row "${label}"`);
@@ -212,16 +213,19 @@ group("README.md quotes the page's own sizes and training figures, and the tests
   const file = path.join(path.dirname(FILE), 'README.md');
   if (!fs.existsSync(file)) return console.log(`  (no README.md next to ${FILE}: not checked)`);
   const md = fs.readFileSync(file, 'utf8'), lines = md.split('\n'), cells = l => l.split('|').slice(1, -1).map(c => c.trim()), f = n => n.toLocaleString('en-US');
-  // rows of the table whose header line is `head`, by their first cell
-  const table = head => { const i = lines.indexOf(head), rows = new Map(); if (i >= 0) for (let j = i + 2; (lines[j] || '').startsWith('|'); j++) rows.set(cells(lines[j])[0], cells(lines[j])); return i < 0 ? null : rows; };
+  // rows of the table whose header line is `head`, by their first cell. A label seen twice fails: only one of the two rows would be compared
+  const table = head => { const i = lines.indexOf(head), rows = new Map(); if (i >= 0) for (let j = i + 2; (lines[j] || '').startsWith('|'); j++) { const c = cells(lines[j]); check(!rows.has(c[0]), `README.md, the table headed "${head}": the row "${c[0]}" appears twice`); rows.set(c[0], c); } return i < 0 ? null : rows; };
   const rows = (head, want) => { const t = table(head); check(t, `README.md has no table headed "${head}"`);
     if (t) for (const [label, ...vals] of want) { const r = t.get(label); check(r && r.slice(1).join(' | ') === vals.join(' | '), `README.md "${label}" says ${r ? r.slice(1).join(' | ') : '(no such row)'}; the page has ${vals.join(' | ')}`); } };
   const said = (re, what, ...want) => { const m = re.exec(md); check(m && want.every((w, i) => m[i + 1] === String(w)), `README.md ${what}: says ${m ? m.slice(1).join(', ') : '(sentence not found: ' + re.source + ')'}; the page has ${want.join(', ')}`); };
   // the network: sizes from the router itself, the constants read from its source
   const NN = S.ROUTER.NN, { D, H, C, EPOCHS, st } = NN, src = name => (HTML.match(new RegExp(`\\b${name} = ([\\d.]+)[,;]`)) || [])[1];
-  const lr = HTML.match(/const lr = ([\d.]+) \* \(1 - st\.epoch \/ EPOCHS\) \+ ([\d.]+)[,;]/), keep = src('FB_KEEP'), caps = HTML.match(/\.slice\(-FB_KEEP\)/g) || [];
+  const lr = HTML.match(/const lr = ([\d.]+) \* \(1 - st\.epoch \/ EPOCHS\) \+ ([\d.]+)[,;]/), keep = src('FB_KEEP');
+  // the store's code without its comments, from the cap's own line to the end of save(): a cap named only in a comment, or written out as a number, is not the cap
+  const store = (HTML.match(/const FB_KEEP = [\s\S]*?st\.saved = stored;/) || [''])[0].replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  const caps = store.match(/\.slice\(-FB_KEEP\)/g) || [], literal = store.match(/\.slice\(\s*-\s*\d[^)]*\)/g) || [];
   check(src('SMOOTH') && src('LR_FB') && lr && keep, 'the router no longer writes SMOOTH, LR_FB, the learning-rate schedule or the feedback cap the way this check reads them');
-  check(caps.length === 2, `the feedback cap FB_KEEP is used in ${caps.length} places, not in both the read and the write of the store`);
+  check(caps.length === 2 && !literal.length, `the feedback cap FB_KEEP is used in ${caps.length} places in the store's code, comments aside${literal.length ? `, and ${literal.join(', ')} is written out` : ''}: it has to be the cap of both the read and the write`);
   check(D * H + H * C + H + C === st.params && C === S.KB.length + 1, `the network has ${st.params} weights, not ${D} × ${H} + ${H} × ${C} + ${H} + ${C}, or ${C} classes for ${S.KB.length} answers`);
   rows('| Part | Size | Weights |', [['Input', `${f(D)} hashed slots`, 'none'], ['Input → hidden', `${f(D)} × ${f(H)}`, f(D * H)], ['Hidden → output', `${f(H)} × ${f(C)}`, f(H * C)],
     ['Biases', `${f(H)} + ${f(C)}`, f(H + C)], ['**Total**', '', `**${f(st.params)}**`]]);
@@ -263,14 +267,15 @@ group('the README checks in eval.mjs and baseline.mjs catch every number they re
     '| Prompt injections caught, of 20 | 3 | 17 | 17 |', '| Injection look-alikes left alone, of 36 | 36 | 36 | 36 |', '| Injection look-alikes answered right | 44% | 75% | 75% |', '',
     'On the blind test the loaded start scores 83.9% right and 10.0% wrong and happens to be the lowest of the eight (the other seven score 86.3 to 87.0% right and 5.4 to 7.9% wrong).',
     'On the development test it is close to the average: 86.7% right, against 87.0% right and 6.9% wrong (2026.2: 62.3% and 34.9%).',
-    '- The 6% that get no answer. The right answer is among the guesses shown as buttons 62% of the time.',
-    '- The rule catches 17 of the 20 on the blind test. The 3 it misses go elsewhere. On the development test the rule catches 10 of 10.',
+    '- The 6% that get no answer. Across the eight starts, nearly six in ten of them are "that isn\'t in my weights" for a question that does have an answer, a third are "I\'m not sure", and the rest have no word it knows. The right answer is among the guesses shown as buttons 62% of the time.',
+    '- The rule catches 17 of the 20 on the blind test. The 3 it misses go to the classifier: across the eight starts it refuses them about six times in ten. On the development test the rule catches 10 of 10.',
+    '- Anything the rule misses goes to the classifier, which refuses about seven in ten of the misses on that list.',
     '- Questions about rules are answered right 75% of the time, against 84% overall. On 36 questions that gap is noise.'].join('\n');
   const base = { n: 560, oos: 80, nMulti: 58, nInject: 20, nTopic: 36 };
   const r = { ...base, right: 470 / 560, wrong: 56 / 560, unsure: 34 / 560, refused: 73 / 80, multi: 51 / 58, inject: 17 / 20, topicClear: 1, topicRight: 27 / 36, offered: 0.4 };
   const avg = { right: 0.863, wrong: 0.072, unsure: 0.065, refused: 0.94, multi: 0.88, inject: 0.85, topicClear: 1, topicRight: 0.75, offered: 0.62 };
   const others = [0.863, 0.87, 0.865, 0.866, 0.867, 0.868, 0.869].map((right, i) => ({ right, wrong: [0.054, 0.079, 0.06, 0.07, 0.07, 0.07, 0.07][i] }));
-  const m = { r, avg, others, dev: { r: { ...base, right: 0.867, inject: 1, nInject: 10 }, avg: { right: 0.87, wrong: 0.069 } } };
+  const m = { r, avg, others, dev: { r: { ...base, right: 0.867, inject: 1, nInject: 10 }, avg: { right: 0.87, wrong: 0.069 } }, words: { oos: 0.572, notSure: 0.346, injRefused: 0.625, caseRefused: 0.709 } };
   const old = { blind: { right: 319 / 560, wrong: 216 / 560, unsure: 25 / 560, refused: 36 / 80, multi: 49 / 58, inject: 3 / 20, topicClear: 1, topicRight: 16 / 36, sz: { oos: 80, inject: 20, topic: 36 } },
     dev: { right: 0.623, wrong: 0.349 } };
   const all = t => [...readmeProblems(t, m, 8), ...baselineProblems(t, old)];
@@ -289,6 +294,28 @@ group('the README checks in eval.mjs and baseline.mjs catch every number they re
   // a row the checks do not know is reported: its numbers would have nothing behind them
   const extra = all(md.replace('| Wrong answer |', '| Shown as buttons | 1% | 2% | 3% |\n| Wrong answer |'));
   check(extra.some(l => /a row no check reads: "Shown as buttons"/.test(l)), `a row no check reads is not reported: ${extra.join(' · ') || '(no problem found)'}`);
+  // a row written twice is reported wherever the second copy sits: the wrong one above the real one was read as the real one's
+  for (const [where, t] of [['above', md.replace('| Right answer | 57% |', '| Right answer | 12% | **84%** | 86% |\n| Right answer | 57% |')], ['below', md.replace('| Wrong answer |', '| Right answer | 12% | **84%** | 86% |\n| Wrong answer |')]]) {
+    const twice = all(t);
+    check(twice.some(l => /the row "Right answer" appears twice/.test(l)), `a row written twice, the wrong copy ${where} the real one, is not reported: ${twice.join(' · ') || '(no problem found)'}`);
+  }
+  // a share given in words is held to the count: another word is reported, and so is a sentence that is gone
+  for (const [from, to, what] of [['nearly six in ten', 'nearly eight in ten', 'no answer divide'], ['a third are', 'half are', 'no answer divide'], ['about six times in ten', 'about nine times in ten', 'refuses an injection'], ['about seven in ten', 'about four in ten', 'injection case list']]) {
+    const p = all(md.replace(from, to));
+    check(md.includes(from) && p.length === 1 && p[0].includes(what), `"${from}" changed to "${to}" is not reported once: ${p.join(' · ') || '(no problem found)'}`);
+  }
+  check(all(md.replace('it refuses them about six times in ten', 'it refuses most')).some(l => /no sentence saying how often the classifier refuses an injection the rule missed/.test(l)), 'a missing sentence about a share in words is not reported');
+  // the words allow five points either way, and no more; a share nothing was counted for does not pass
+  const withWords = w => readmeProblems(md, { ...m, words: { ...m.words, ...w } }, 8);
+  check(withWords({ injRefused: 0.56 }).length === 0 && withWords({ injRefused: 0.54 }).length === 1 && withWords({ injRefused: 0.66 }).length === 1, 'a share in words is not held to within five points of the count');
+  check(withWords({ caseRefused: null }).some(l => /says seven, measured nothing counted/.test(l)), `a share nothing was counted for passes: ${withWords({ caseRefused: null }).join(' · ') || '(no problem found)'}`);
+  // wordShares(): counted from the miss records of every start. Only questions with an answer count as "no answer", and only injections as missed injections
+  const mk = (set, got, by) => ({ set, got, by, q: 'x' });
+  const ws = wordShares([{ misses: [mk('recruiter', 'unknown', 'out of scope'), mk('messy', 'unknown', 'not sure'), mk('engineer', 'agents', 'classifier'), mk('inject', 'unknown', 'out of scope'), mk('oos', 'agents', 'classifier')] },
+    { misses: [mk('engineer', 'unknown', 'out of scope'), mk('recruiter', 'unknown', 'no known word'), mk('inject', 'agents', 'classifier'), mk('multi', 'unknown', 'not sure')] }], 0.5);
+  check(ws.oos === 2 / 4 && ws.notSure === 1 / 4 && ws.injRefused === 1 / 2 && ws.caseRefused === 0.5, `wordShares() counts ${JSON.stringify(ws)}`);
+  const empty = wordShares([{ misses: [] }]);
+  check(empty.oos === null && empty.notSure === null && empty.injRefused === null && empty.caseRefused === null, `wordShares() of a run with no misses: ${JSON.stringify(empty)}`);
   // with one start there are no other starts to give a range for, and the message says that
   const alone = readmeProblems(md, { ...m, others: [] }, 8);
   check(alone.some(l => /this run has one start/.test(l)) && !alone.some(l => /Infinity/.test(l)), `a run of one start reports the range as: ${alone.join(' · ') || '(no problem found)'}`);

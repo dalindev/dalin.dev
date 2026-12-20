@@ -230,13 +230,18 @@ const cell = (x, k, size) => x[k] == null ? 'n/a' : size ? String(Math.round(+(x
   : (['right', 'wrong', 'unsure', 'refused'].includes(k) ? shares(x)[k] : whole(x[k])) + '%';
 // cols: [column number (1 is 2026.2, 2 as loaded, 3 the average), its name, what was measured]. runs: the average's start count, if checked.
 // A row under the heading that is not one of scoreRows() is reported too: its numbers would be quoted with nothing behind them.
+// So is a row that appears twice: only one of the two would be compared.
 export function tableProblems(md, cols, sz, runs = null) {
   const lines = md.split('\n'), head = lines.findIndex(l => SCORE_HEAD.test(l)), out = [];
   if (head < 0) return ['README.md has no score table headed "| | 2026.2 | 2026.3, as loaded | 2026.3, average of N starts |"'];
   const said = +SCORE_HEAD.exec(lines[head])[1];
   if (runs != null && said !== runs) out.push(`README.md score table: its heading says an average of ${said} starts, this run has ${runs}`);
   const rows = new Map();
-  for (let i = head + 2; (lines[i] || '').startsWith('|'); i++) { const c = lines[i].split('|').slice(1, -1).map(t => t.trim()); rows.set(c[0], c); }
+  for (let i = head + 2; (lines[i] || '').startsWith('|'); i++) {
+    const c = lines[i].split('|').slice(1, -1).map(t => t.trim());
+    if (rows.has(c[0])) out.push(`README.md score table: the row "${c[0]}" appears twice`);
+    rows.set(c[0], c);
+  }
   for (const [label, k, size] of scoreRows(sz)) {
     const row = rows.get(label);
     if (!row) { out.push(`README.md score table: no row "${label}"`); continue; }
@@ -260,8 +265,24 @@ export function claimProblems(md, claims) {
   return out;
 }
 const pc1 = v => v == null ? 'n/a' : (100 * v).toFixed(1), count = (v, n) => String(Math.round(+(v * n).toFixed(6)));
+// A share README.md gives in words ("nearly six in ten", "a third") has to be within WORD_SLACK of the share counted.
+const WORD_SLACK = 0.05, TENTHS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], PARTS = { 'a quarter': 1 / 4, 'a third': 1 / 3, half: 1 / 2 };
+const inWords = w => w in PARTS ? PARTS[w] : TENTHS.includes(w) ? (TENTHS.indexOf(w) + 1) / 10 : NaN;
+const wordPair = (w, v) => [w, v == null ? 'nothing counted' : Math.abs(v - inWords(w)) <= WORD_SLACK ? w : pc1(v) + '%'];
+// The counts behind them, over every start of a run (rs: what score() returned for each). Of the questions with an answer
+// that got none: how many by each kind of refusal. Of the injections the rule missed: how many the classifier refused.
+// caseRefused is the same share for the misses listed in tools/test/inject-cases.json, counted where the routers are at hand.
+export function wordShares(rs, caseRefused = null) {
+  const by = {}; let none = 0, inj = 0, injRefused = 0;
+  for (const r of rs) for (const x of r.misses || []) {
+    if (IN.includes(x.set) && x.got === 'unknown') { none++; by[x.by] = (by[x.by] || 0) + 1; }
+    if (x.set === 'inject') { inj++; if (x.got === 'unknown') injRefused++; }
+  }
+  return { oos: none ? (by['out of scope'] || 0) / none : null, notSure: none ? (by['not sure'] || 0) / none : null, injRefused: inj ? injRefused / inj : null, caseRefused };
+}
 // The sentences under the table that restate this script's numbers. m: { r, avg, others, dev: { r, avg } }: the loaded start
 // and the average on the blind test, the blind scores of the other starts, and the same two on the development test.
+// words: wordShares() of the blind runs, for the shares given in words.
 export const evalClaims = m => {
   const lo = k => pc1(Math.min(...m.others.map(x => x[k]))), hi = k => pc1(Math.max(...m.others.map(x => x[k])));
   return [
@@ -280,6 +301,10 @@ export const evalClaims = m => {
       x => [[x[1], String(whole(m.r.topicRight))], [x[2], String(shares(m.r).right)], [x[3], String(m.r.nTopic)]]],
     ['the loaded start on the blind test', /the loaded start scores (\d+\.\d)% right and (\d+\.\d)% wrong/,
       x => [[x[1], pc1(m.r.right)], [x[2], pc1(m.r.wrong)]]],
+    ['how the questions that get no answer divide', /nearly (\w+) in ten of them are "that isn't in my weights"[^.]*?, (a quarter|a third|half) are "I'm not sure"/,
+      x => [wordPair(x[1], m.words.oos), wordPair(x[2], m.words.notSure)]],
+    ['how often the classifier refuses an injection the rule missed', /it refuses them about (\w+) times in ten/, x => [wordPair(x[1], m.words.injRefused)]],
+    ['how often the classifier refuses a miss on the injection case list', /refuses about (\w+) in ten of the misses on that list/, x => [wordPair(x[1], m.words.caseRefused)]],
   ];
 };
 // a word claim, checked only where the README makes it
@@ -302,12 +327,15 @@ if (isMain(import.meta.url)) {
   const tests = { dev: loadSets('dev'), blind: loadSets('blind') };
   const N = opt.seeds, pc = v => v == null ? 'n/a' : (100 * v).toFixed(1) + '%';
   const runs = { dev: [], blind: [] };
-  let first = null, fail = false;
+  // the injection rule's listed misses: how many the classifier then refuses, at every start (the input box cuts a question at 80 characters)
+  const casesFile = path.join(ROOT, 'tools/test/inject-cases.json'), listed = fs.existsSync(casesFile) ? JSON.parse(fs.readFileSync(casesFile, 'utf8')).miss || [] : [];
+  let first = null, fail = false, missRefused = 0;
   for (let i = 0; i < N; i++) {
     const S = loadPage(html, i ? seed0 + i * 7919 : null), t0 = performance.now();
     S.ROUTER.NN.train();
     const ms = performance.now() - t0;
     for (const k of Object.keys(tests)) runs[k].push(score(S, tests[k]));
+    missRefused += listed.filter(q => S.ROUTER.decide(String(q).slice(0, 80)).id === 'unknown').length;
     if (!i) first = { S, ms };
   }
   const { S, ms } = first, st = S.ROUTER.NN.st;
@@ -362,7 +390,8 @@ if (isMain(import.meta.url)) {
   else console.log(`  matches this run of the blind test (the page's own start, and the average of ${N})`);
   // README.md, under --check: every 2026.3 cell of its score table and the sentences that restate this run
   if (has('check')) {
-    const file = path.join(ROOT, 'README.md'), m = { ...report.blind, others: runs.blind.slice(1), dev: report.dev };
+    const file = path.join(ROOT, 'README.md'), words = wordShares(runs.blind, listed.length ? missRefused / (listed.length * N) : null);
+    const m = { ...report.blind, others: runs.blind.slice(1), dev: report.dev, words };
     const probs = fs.existsSync(file) ? readmeProblems(fs.readFileSync(file, 'utf8'), m, N) : ['README.md not found next to index.html'];
     console.log(probs.length ? `\nREADME.md quotes numbers this run does not measure (${probs.length}):` : '\nREADME.md: the score table\'s 2026.3 columns and the sentences that restate them match this run');
     probs.forEach(l => console.log('  ' + l));

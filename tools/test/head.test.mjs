@@ -108,12 +108,17 @@ for (const k of S.KB) assert.ok(txt.includes(onPage(k.a)), k.id);
 // the answers are written for the page; in the text file nothing is "below" them, and every link has to work from elsewhere
 const qa = txt.slice(txt.indexOf('\n## Questions and answers\n'));
 assert.ok(qa.length > 1 && txt.includes('\n## Questions and answers\n'), 'llms.txt has no "## Questions and answers" section');
-const BELOW = / (?:below|further down)\b/i, below = qa.split('\n').filter(l => BELOW.test(l)).length;
+const BELOW = /(?:^|[^\p{L}])(?:below|further down)\b/iu, below = qa.split('\n').filter(l => BELOW.test(l)).length;
 assert.equal(below, 0, `${below} answers in llms.txt point at something "below", which the text file does not have: add the phrase to onPage() in tools/build-llms.mjs`);
-assert.ok(BELOW.test('See Below.') && BELOW.test('see further down.') && !BELOW.test('the office on the page'), 'the "below" check no longer reads a capital or "further down"');
+assert.ok(['See Below.', 'see further down.', 'The map (below) has more.', 'Below is my map.', 'See the map—below—for more.'].every(t => BELOW.test(t)) && !BELOW.test('the office on the page') && !BELOW.test('a seebelow note'),
+  'the "below" check no longer reads a capital, "further down", or the word at the start of a line, in brackets or between dashes');
+assert.ok(!/↓\s*\]\(/.test(txt), 'a link in llms.txt ends in "↓", which points down a page the reader is not on: onPage() in tools/build-llms.mjs takes it off');
 // they speak to a visitor of the page, and in some of them "I" is the model: the section says so before its first answer
 assert.ok(qa.startsWith(`\n## Questions and answers\n\n${QA_NOTE}\n\n### `), 'llms.txt no longer says how to read the answers, right under "## Questions and answers"');
-for (const w of ['"this page"', '"here"', '"your browser"', '"I" is the model', 'https://dalin.dev']) assert.ok(QA_NOTE.includes(w), `the note above the answers in llms.txt no longer explains ${w}`);
+// what it says, clause by clause: a note that named the same words and said the opposite would pass a check for the words alone
+for (const [what, re] of [['who the answers speak to', /They speak to a visitor of https:\/\/dalin\.dev:/], ['that "this page" and "here" mean that page', /"this page" and "here" mean that page\b/],
+  ['that "your browser" is the visitor\'s', /"your browser" is the visitor's\./], ['that "I" is the model where an answer speaks of Dalin in the third person', /Where an answer speaks of Dalin in the third person, "I" is the model\./]])
+  assert.ok(re.test(QA_NOTE), `the note above the answers in llms.txt no longer says ${what}`);
 const speaks = S.KB.filter(k => /\bDalin(?:'s)?\b/.test(k.a) && /\bI(?:'m|'d|'ve)?\b/.test(k.a) && !/\bI'm Dalin\b/.test(k.a)).length;
 assert.ok(speaks >= 3 && /\bthis page\b/.test(qa.slice(QA_NOTE.length + 30)), `the note above the answers explains "I" and "this page", but ${speaks} answers speak as the model and name Dalin: is it still needed?`);
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1])), anchors = [...txt.matchAll(/https:\/\/dalin\.dev\/#([\w-]*)/g)].map(m => m[1]);
@@ -123,6 +128,7 @@ assert.deepEqual([...txt.matchAll(/\]\(([^)]*)\)/g)].map(m => m[1]).filter(u => 
 for (const [, sec] of qa.matchAll(/\bthe (\w+) section above\b/gi)) assert.ok(txt.indexOf(`\n## ${sec}\n`) >= 0 && txt.indexOf(`\n## ${sec}\n`) < txt.indexOf('\n## Questions and answers\n'), `an answer points at the ${sec} section above, and llms.txt has none there`);
 // onPage() on its own: each kind of link and each place it knows
 assert.equal(onPage('[a](#how) [b](cv.pdf) [c](/x) [d](https://e.org) [f](mailto:g@h.i)'), '[a](https://dalin.dev/#how) [b](https://dalin.dev/cv.pdf) [c](https://dalin.dev/x) [d](https://e.org) [f](mailto:g@h.i)');
+assert.equal(onPage('[How it works ↓](#how) and cost ↓ 200× and [down↓](https://e.org)'), '[How it works](https://dalin.dev/#how) and cost ↓ 200× and [down](https://e.org)');   // an arrow at the end of a link's text goes; one in a sentence stays
 assert.equal(onPage('See the office below. The knowledge map below has it. The 👍 button below. The Experience section below.'),
   'See the office on the page (https://dalin.dev/#office). The knowledge map on the page (https://dalin.dev/#map) has it. The 👍 button on the page (https://dalin.dev/#ask). The Experience section above.');
 assert.ok(txt.includes('[Composable UI](https://composable.com/composable-ui)'), 'markdown links kept');
@@ -137,12 +143,12 @@ const code = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.
 const srcs = code(TOOLS);
 // any read of a pathname counts: in one expression or two (const u = new URL(…); u.pathname), by its name in brackets, or taken
 // apart (const { pathname } = new URL(…), also nested, in a parameter list or in a for…of). Comments and this check's own patterns do not
-const P = 'path' + 'name', reads = [new RegExp('[\\w)\\]]\\.' + P + '\\b'), new RegExp('\\[\\s*[\'"`]' + P + '[\'"`]\\s*\\]'),
+const P = 'path' + 'name', reads = [new RegExp('[\\w)\\]]\\s*\\??\\.\\s*' + P + '\\b'), new RegExp('\\[\\s*[\'"`]' + P + '[\'"`]\\s*\\]'),
   new RegExp('\\{[^{}]*\\b' + P + '\\b[^{}]*\\}(?:\\s*\\})*\\s*(?:=[^=>]|\\)\\s*(?:=>|\\{)|of\\b)')];
 const noComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1'), readsPath = s => reads.some(re => re.test(noComments(s)));
 for (const [src, want] of [[`const p = new URL(x).${P};`, true], [`const u = new URL(x);\nfs.readFileSync(u.${P});`, true], [`const { ${P} } = new URL(x);`, true],
   [`const { href, ${P}: p } = u;`, true], [`let {${P}}=new URL(x)`, true], [`const p = u["${P}"];`, true], [`const p = new URL(x)[ '${P}' ];`, true], [`urls.map(({ ${P} }) => 1);`, true], [`for (const { ${P} } of urls) f();`, true],
-  [`const { a: { ${P} } } = o;`, true], [`function f({ ${P} }) { }`, true], [`const p = fileURLToPath(new URL(x));`, false], [`// u.${P}\nconst a = 1;`, false], [`const o = { ${P} };`, false]])
+  [`const { a: { ${P} } } = o;`, true], [`function f({ ${P} }) { }`, true], [`const p = new URL(x)?.${P};`, true], [`const p = new URL(x)\n  .${P};`, true], [`const p = u .${P};`, true], [`const p = u. ${P};`, true], [`const p = fileURLToPath(new URL(x));`, false], [`// u.${P}\nconst a = 1;`, false], [`const o = { ${P} };`, false]])
   assert.equal(readsPath(src), want, `the file-path check ${want ? 'misses' : 'flags'}: ${src}`);
 assert.deepEqual(srcs.filter(f => readsPath(fs.readFileSync(f, 'utf8'))).map(f => path.relative(TOOLS, f)), [], 'a file path built from the pathname of a URL: use fileURLToPath');
 console.log(`ok  file paths: none of ${srcs.length} scripts under tools/ builds a file path from the pathname of a URL`);
