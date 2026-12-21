@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · Dalin Huang</title>
+<meta name="description" content="Personal research experiments by Dalin Huang: small models, run and measured in the open, with their limits stated.">
+<link rel="icon" href="../img/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #e3dfd7; --accent: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1f1e1c; --ink: #f0ede6; --muted: #a09c92; --line: #34322e; --accent: #5aa2f0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; }
+  body[data-lang="zh"] [lang="en"], body[data-lang="en"] [lang="zh"] { display: none; }
+  a { color: var(--accent); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 22px 18px 48px; }
+  .top { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  .home { font-size: 13px; text-decoration: none; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 6px 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 20px; max-width: 720px; }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .lang button { font: inherit; font-size: 14px; border: 0; background: var(--panel); color: var(--muted); padding: 4px 12px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; color: inherit; text-decoration: none; transition: border-color 150ms ease-out; }
+  .card:hover { border-color: var(--accent); }
+  .card h2 { font-size: 17px; line-height: 1.35; margin: 0 0 6px; }
+  .card p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .meta span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .go { display: inline-block; margin-top: 10px; color: var(--accent); font-size: 14px; }
+  footer { color: var(--muted); font-size: 12.5px; margin-top: 28px; }
+</style>
+</head>
+<body data-lang="en">
+<div class="wrap">
+  <div class="top">
+    <a class="home" href="../">← dalin.dev</a>
+    <div class="lang" role="group" aria-label="Language"><button id="lang-zh" aria-pressed="false">中文</button><button id="lang-en" aria-pressed="true">English</button></div>
+  </div>
+  <h1><span lang="en">Lab</span><span lang="zh">实验室</span></h1>
+  <p class="lede">
+    <span lang="en">Personal experiments, done in my own time. Each page says what was measured, on what data, and what the result does not show.</span>
+    <span lang="zh">业余时间做的个人实验。每个页面都写明测了什么、用的什么数据，以及结果不能说明什么。</span>
+  </p>
+
+  <!-- One .card per project, newest first. -->
+  <div class="grid">
+    <a class="card" href="cup/">
+      <h2><span lang="en">Can a small model tell how slippery a table is?</span><span lang="zh">小模型能看出桌面有多滑吗</span></h2>
+      <p>
+        <span lang="en">A pusher strikes a cup in a physics simulator. A network of about a million weights watches the first fraction of a second and predicts whether the cup stays, tips over or falls off, without being told the table's friction. The demo and the network run in your browser.</span>
+        <span lang="zh">物理模拟器里推杆撞一下杯子。一个约一百万权重的网络只看最初零点几秒，在不知道桌面摩擦的情况下预测杯子留在桌上、倒下还是掉下桌。演示和网络都在你的浏览器里运行。</span>
+      </p>
+      <div class="meta">
+        <span lang="en">World models · JEPA</span><span lang="zh">世界模型 · JEPA</span>
+        <span lang="en">Interactive demo</span><span lang="zh">可交互演示</span>
+        <span lang="en">In progress · 2026-12</span><span lang="zh">进行中 · 2026-12</span>
+      </div>
+      <span class="go"><span lang="en">Open →</span><span lang="zh">打开 →</span></span>
+    </a>
+  </div>
+
+  <footer><span lang="en">By Dalin Huang. Personal projects, not connected to any employer.</span><span lang="zh">作者 Dalin Huang。个人项目，与任何雇主无关。</span></footer>
+</div>
+<script>
+  // The same key the project pages use, so the choice carries across the lab.
+  const body = document.body, zh = document.getElementById('lang-zh'), en = document.getElementById('lang-en');
+  function setLang(lang, keep) {
+    body.dataset.lang = lang;
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    zh.setAttribute('aria-pressed', lang === 'zh'); en.setAttribute('aria-pressed', lang === 'en');
+    if (keep) try { localStorage.setItem('cupLabLang', lang); } catch {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('cupLabLang'); } catch {}
+  setLang(saved === 'zh' || saved === 'en' ? saved : ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'), false);
+  zh.addEventListener('click', () => setLang('zh', true));
+  en.addEventListener('click', () => setLang('en', true));
+</script>
+</body>
+</html>

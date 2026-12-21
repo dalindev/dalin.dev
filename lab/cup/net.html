@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Inside the network: how it turns a series of coordinates into a prediction">网络内部：它怎么把一串坐标算成预测</title>
+<script type="module">import { applyLang } from './js/i18n.js'; applyLang();</script>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #e3dfd7; --track: #ece8e0;
+    --model: #f47230; --real: #257de0; --accent: #257de0; --pos: #257de0; --neg: #f47230; --good: #1f8a4c; --bad: #c2362b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --panel: #1f1e1c; --ink: #f0ede6; --muted: #a09c92; --line: #34322e; --track: #2b2a27;
+      --model: #f58a52; --real: #5aa2f0; --accent: #5aa2f0; --pos: #5aa2f0; --neg: #f58a52; --good: #4cc27d; --bad: #ef6b5e;
+    }
+  }
+  body[data-lang="zh"] [lang="en"], body[data-lang="en"] [lang="zh"] { display: none; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { margin: 0 auto; padding: 8px 14px 24px; }
+  h1 { font-size: 18px; line-height: 1.3; margin: 0 0 6px; }
+  h1 small { font-size: 12.5px; font-weight: 400; margin-left: 10px; }
+  .lede { color: var(--muted); margin: 0 0 12px; max-width: 860px; }
+  .controls { position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+  select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; min-width: 84px; }
+  button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+  select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .time { display: flex; align-items: center; gap: 8px; flex: 1 1 420px; min-width: 280px; }
+  .time input[type=range] { flex: 1 1 auto; accent-color: var(--accent); margin: 0; min-width: 120px; }
+  .time output { min-width: 128px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #status { color: var(--bad); flex-basis: 100%; min-height: 0; }
+  #status:empty { display: none; }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px 9px; min-width: 0; }
+  .in-grid { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .in-table { display: grid; grid-template-columns: 62px auto minmax(0, 1fr); gap: 3px 14px; align-items: center; }
+  .in-table > span { color: var(--muted); font-size: 12.5px; }
+  .in-table .hd { font-size: 11.5px; }
+  .net-row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .net-row .mem { flex: 1 1 240px; min-width: 220px; overflow: hidden; }
+  .out-grid svg { max-height: 215px; }
+  .out-grid .legend, .in-grid .legend { margin: 3px 0 0; }
+  .out-grid .note { margin: 4px 0 0; font-size: 12px; }
+  .net-row .mem h3 { margin-top: 0; }
+  .out-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(200px, 300px) minmax(240px, 1fr) minmax(240px, 1fr); gap: 18px; align-items: start; }
+  .out-grid h3, .in-grid h3 { margin-top: 0; }
+  @media (max-width: 1000px) { .in-grid, .out-grid { grid-template-columns: minmax(0, 1fr); } }
+  h2 small { font-weight: 400; font-size: 12.5px; color: var(--muted); margin-left: 8px; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  h3 { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
+  .note { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12.5px; margin: 6px 0; align-items: center; }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .ramp { width: 96px; height: 10px; border-radius: 3px; display: inline-block; background: linear-gradient(90deg, var(--neg), var(--track) 50%, var(--pos)); }
+  /* the 25 inputs of this frame */
+  .group { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 6px; align-items: start; margin: 4px 0; }
+  .group > span { color: var(--muted); font-size: 12.5px; padding-top: 1px; }
+  .cells { display: flex; flex-wrap: wrap; gap: 4px; }
+  .cell { width: 33px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .cell i { display: block; height: 12px; border-radius: 3px; margin-bottom: 1px; }
+  .sep { border-top: 1px solid var(--line); margin: 8px 0 6px; padding-top: 6px; color: var(--muted); font-size: 12.5px; }
+  .heat { position: relative; }
+  .heat canvas { display: block; cursor: pointer; }
+  .heat .now { position: absolute; top: 0; bottom: 0; border: 2px solid var(--ink); border-radius: 2px; pointer-events: none; }
+  /* the layers */
+  #layers { display: flex; gap: 4px; align-items: flex-start; flex-wrap: wrap; }
+  .layer { border: 1px solid var(--line); border-radius: 8px; padding: 6px 7px 7px; }
+  .layer.mem2 { border-color: var(--ink); }
+  .layer b { font-weight: 600; font-size: 12.5px; display: block; white-space: nowrap; }
+  .layer small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; display: block; white-space: nowrap; line-height: 1.35; }
+  .layer canvas { display: block; margin: 4px 0 3px; }
+  .arrow { color: var(--muted); align-self: center; font-size: 13px; }
+  /* the outputs */
+  .bar { display: grid; grid-template-columns: 64px minmax(0, 1fr) 40px 52px; align-items: center; gap: 8px; margin: 5px 0; }
+  .track { height: 10px; background: var(--track); border-radius: 0 4px 4px 0; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--model); border-radius: 0 4px 4px 0; }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar .s { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+  .early .fill { background: var(--muted); }
+  .verdict { margin: 8px 0 0; }
+  .ok { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  svg .ink { fill: var(--ink); }
+  svg.pick { cursor: pointer; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-variant-numeric: tabular-nums; display: none; white-space: nowrap; }
+  details { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p, details li { color: var(--muted); font-size: 13px; }
+  details ul { padding-left: 18px; margin: 6px 0; }
+  table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  th, td { text-align: right; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; }
+  tr.cur td { font-weight: 700; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body data-lang="zh">
+<div class="wrap">
+  <h1><span lang="zh">网络内部：它怎么把一串坐标算成预测</span><span lang="en">Inside the network: how it turns a series of coordinates into a prediction</span> <small><a href="demo.html"><span lang="zh">← 撞杯子演示</span><span lang="en">← Strike-the-cup demo</span></a></small></h1>
+
+  <div class="controls">
+    <label><span lang="zh">例子</span><span lang="en">Example</span> <select id="example" disabled></select></label>
+    <label><span lang="zh">桌面</span><span lang="en">Table</span> <select id="surface" disabled></select></label>
+    <div class="time">
+      <button id="play" class="primary" disabled><span lang="zh">播放</span><span lang="en">Play</span></button>
+      <button id="prev" disabled aria-label="上一帧" data-en-aria-label="Previous frame">‹</button>
+      <input id="frame" type="range" min="0" max="32" step="1" value="22" disabled aria-label="模型看到第几帧" data-en-aria-label="How many frames the model has seen">
+      <button id="next" disabled aria-label="下一帧" data-en-aria-label="Next frame">›</button>
+      <output id="frame-v"><span lang="zh">正在加载…</span><span lang="en">Loading…</span></output>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="flow">
+    <section class="col">
+      <h2><span lang="zh">① 输入：这一帧它收到的 25 个数</span><span lang="en">① Input: the 25 numbers it receives for this frame</span> <small><span lang="zh">模型看不到画面，也没人告诉它桌面有多滑。位置以 25 厘米为 1 个单位。</span><span lang="en">The model sees no images, and no one tells it how slippery the table is. Positions are in units of 25 cm.</span></small></h2>
+      <div class="in-grid">
+        <div id="in-now"></div>
+        <div>
+          <h3><span lang="zh">同样的 25 个数，沿时间排开（每列一帧，点击可跳到那一帧）</span><span lang="en">The same 25 numbers laid out over time (one column per frame; click to jump to that frame)</span></h3>
+          <div class="heat" id="in-time"><canvas></canvas><div class="now"></div></div>
+          <div class="legend"><span class="key"><span lang="zh">负</span><span lang="en">negative</span> <span class="ramp"></span> <span lang="zh">正</span><span lang="en">positive</span></span><span><span lang="zh">越深，离 0 越远</span><span lang="en">Darker means further from 0</span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2><span lang="zh">② 网络：</span><span lang="en">② Network: </span><span id="total"></span><span lang="zh"> 个权重，从左到右一层一层算</span><span lang="en"> weights, computed layer by layer from left to right</span> <small><span lang="zh">每个小格是一个数。蓝色是正，橙色是负。单个格子没有名字，256 个合起来才有含义。鼠标停在层上看说明。</span><span lang="en">Each small square is one number. Blue is positive, orange is negative. No single square has a name; only the 256 together mean something. Hover over a layer for a description.</span></small></h2>
+      <div class="net-row">
+        <div id="layers"></div>
+        <div class="mem">
+          <h3><span lang="zh">记忆层 2 的 256 个数，沿时间排开</span><span lang="en">The 256 numbers of memory layer 2, laid out over time</span></h3>
+          <div class="heat" id="mem-time"><canvas></canvas><div class="now"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2><span lang="zh">③ 输出：看到这一帧时它的回答</span><span lang="en">③ Output: its answer once it has seen this frame</span></h2>
+      <div class="out-grid">
+        <div id="out-now"></div>
+        <div>
+          <h3><span lang="zh">俯视图（按数字画给人看的；模型不输出画面）</span><span lang="en">Top view (drawn from the numbers for people to see; the model outputs no images)</span></h3>
+          <svg id="map" viewBox="0 0 300 300" role="img" aria-label="桌面俯视图" data-en-aria-label="Top view of the table"></svg>
+          <div class="legend">
+            <span class="key"><span class="dot" style="background: var(--ink)"></span><span lang="zh">已经给模型看的</span><span lang="en">Shown to the model so far</span></span>
+            <span class="key"><span class="dot" style="background: var(--model)"></span><span lang="zh">模型的预测</span><span lang="en">The model's prediction</span></span>
+            <span class="key"><span class="dot" style="background: var(--real)"></span><span lang="zh">之后实际发生的</span><span lang="en">What actually happens next</span></span>
+          </div>
+        </div>
+        <div>
+          <h3><span lang="zh">每种结局的概率，随它看的时间变化</span><span lang="en">Probability of each outcome as it watches longer</span></h3>
+          <svg id="probs" class="pick" viewBox="0 0 320 196" role="img" aria-label="三种结局的概率随时间的变化" data-en-aria-label="The probabilities of the three outcomes over time"></svg>
+        </div>
+        <div id="friction-block">
+          <h3><span lang="zh">它"心里"的摩擦：从记忆层 2 里读出来的</span><span lang="en">The friction "in its head": read out of memory layer 2</span></h3>
+          <svg id="friction" class="pick" viewBox="0 0 320 150" role="img" aria-label="从模型记忆里读出的摩擦随时间的变化" data-en-aria-label="Friction read out of the model's memory over time"></svg>
+          <div class="legend"><span class="key"><span class="dot" style="background: var(--model)"></span><span lang="zh">读出的摩擦</span><span lang="en">Friction read out</span></span><span class="key"><span class="dot" style="background: var(--real)"></span><span lang="zh">真实摩擦（虚线）</span><span lang="en">Actual friction (dashed)</span></span></div>
+          <p class="note" id="friction-note"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details>
+    <summary><span lang="zh">怎么读这一页</span><span lang="en">How to read this page</span></summary>
+    <p lang="zh">这是撞杯子演示里的同一个模型。拖动时间，看它每多看一帧，收到了什么、每一层里的数怎么变、输出怎么变。这里画的每个数都是模型此刻真实算出来的，不是示意图。</p>
+    <p lang="en">This is the same model as in the strike-the-cup demo. Drag the time slider to see, for each extra frame it watches, what it receives, how the numbers in each layer change and how the output changes. Every number drawn here is what the model actually computes at that moment, not an illustration.</p>
+    <ul lang="zh">
+      <li><b>输入</b>：杯子中心和推杆的 3D 坐标、杯子的朝向（6 个数）、这 12 个数和上一帧的差（放大 10 倍）、桌子的半边长。没有画面，没有摩擦。</li>
+      <li><b>全连接层</b>：把上一层的每个数乘上权重、加起来，再过一个弯曲的函数。权重是训练时定下的，推理时不变。</li>
+      <li><b>记忆层（GRU）</b>：唯一能把前面几帧带到后面的地方。每一帧它决定每个记忆单元保留多少旧值、写入多少新值。卡片上的百分比是这一帧平均改写了多少。</li>
+      <li><b>输出</b>：最后一层的 256 个数，各乘一组权重加起来，得到 3 个分数（再换算成概率）、落点的 2 个坐标、未来 2.4 秒路径的 24 个点。</li>
+      <li><b>撞击前的那几帧</b>：训练时没有要求模型在这时回答，所以这时的输出不算数，图上用灰色。</li>
+      <li><b>摩擦读数</b>不是模型的输出。它是事后用带标签的击打拟合的一条直线，用来看记忆里有没有摩擦的信息。</li>
+      <li>这一页只显示"没被告知摩擦"的那个模型。它在模拟击打上训练，读的是带 1 毫米噪声的坐标。</li>
+    </ul>
+    <ul lang="en">
+      <li><b>Input</b>: the 3D coordinates of the cup's centre and of the pusher, the cup's orientation (6 numbers), the difference of these 12 numbers from the previous frame (magnified 10 times), and half the table's side length. No images, no friction.</li>
+      <li><b>Dense (fully connected) layer</b>: multiplies every number of the previous layer by a weight, adds them up, then passes the result through a curved function. The weights were set in training and do not change at inference.</li>
+      <li><b>Memory layer (GRU)</b>: the only place that carries earlier frames forward. At every frame it decides, for each memory unit, how much of the old value to keep and how much new value to write. The percentage on the card is how much was rewritten on average at this frame.</li>
+      <li><b>Output</b>: the last layer's 256 numbers, each multiplied by a set of weights and summed, give 3 scores (then converted to probabilities), the 2 coordinates of the landing point, and 24 points of the path over the next 2.4 s.</li>
+      <li><b>The frames before the hit</b>: in training the model was not asked to answer at these moments, so its output here does not count; the charts draw it in grey.</li>
+      <li><b>The friction readout</b> is not an output of the model. It is a straight line fitted afterwards on labelled strikes, to see whether the memory holds information about friction.</li>
+      <li>This page shows only the model that is "not told the friction". It was trained on simulated strikes and reads coordinates with 1 mm of noise.</li>
+    </ul>
+  </details>
+  <details>
+    <summary><span lang="zh">表格：每一帧的输出</span><span lang="en">Table: the output at every frame</span></summary>
+    <div class="scroll" id="table"></div>
+  </details>
+</div>
+<div id="tip" role="tooltip"></div>
+<script type="module" src="./js/net.js"></script>
+</body>
+</html>

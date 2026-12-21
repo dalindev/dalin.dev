@@ -1,0 +1,2 @@
+MuJoCo WebAssembly build: the files mujoco.js and mujoco.wasm of the npm package @mujoco/mujoco 4.2.0 (Google DeepMind), unmodified.
+Licensed under the Apache License 2.0; see LICENSE and LICENSES_THIRD_PARTY.md in this folder (copied from the MuJoCo 4.2.0 Python distribution).

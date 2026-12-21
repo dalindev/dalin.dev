@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a small model tell how slippery a table is? · 小模型能看出桌面有多滑吗</title>
+<meta name="description" content="A personal experiment: a small neural network watches the first moments of a struck cup and predicts what happens, without being told the table's friction. Results, limits, and a demo that runs in the browser.">
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #e3dfd7; --track: #ece8e0;
+    --accent: #257de0; --good: #1f8a4c; --bad: #c2362b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1f1e1c; --ink: #f0ede6; --muted: #a09c92; --line: #34322e; --track: #2b2a27; --accent: #5aa2f0; --good: #4cc27d; --bad: #ef6b5e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; }
+  body[data-lang="zh"] [lang="en"], body[data-lang="en"] [lang="zh"] { display: none; }
+  a { color: var(--accent); }
+  .wrap { margin: 0 auto; padding: 10px 16px 40px; }
+  .top { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+  h1 { font-size: 21px; line-height: 1.3; margin: 0; }
+  h1 .up { font-size: 13px; font-weight: 400; margin-right: 10px; text-decoration: none; vertical-align: 2px; }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .lang button { font: inherit; border: 0; background: var(--panel); color: var(--muted); padding: 4px 12px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+  button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lede { color: var(--muted); margin: 2px 0 6px; max-width: 1100px; }
+  .status { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; margin-left: 8px; vertical-align: 2px; white-space: nowrap; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 10px; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .tile b { font-size: 21px; font-variant-numeric: tabular-nums; display: block; line-height: 1.25; }
+  .tile span { color: var(--muted); font-size: 12.5px; display: block; line-height: 1.4; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tabs button { font: inherit; border: 1px solid var(--line); border-bottom: 0; background: var(--bg); color: var(--muted); border-radius: 8px 8px 0 0; padding: 6px 14px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; }
+  .tabs a { margin-left: auto; font-size: 12.5px; }
+  .frame { border: 1px solid var(--line); border-radius: 0 10px 10px 10px; overflow: hidden; background: var(--panel); height: clamp(460px, calc(100vh - 120px), 1200px); }
+  details.nums { margin: 0 0 8px; }
+  details.nums summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details.nums .tiles { margin-top: 8px; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px 14px; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin: 3px 0; }
+  .note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
+  th, td { text-align: right; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  footer { color: var(--muted); font-size: 12.5px; margin-top: 16px; }
+</style>
+</head>
+<body data-lang="zh">
+<div class="wrap">
+  <div class="top">
+    <h1><a class="up" href="../" lang="zh">← 实验室</a><a class="up" href="../" lang="en">← Lab</a><span lang="zh">小模型能看出桌面有多滑吗</span><span lang="en">Can a small model tell how slippery a table is?</span><span class="status"><span lang="zh">进行中 · 更新于 2026-12-21</span><span lang="en">Work in progress · updated 2026-12-21</span></span></h1>
+    <div class="lang" role="group" aria-label="Language"><button id="lang-zh" aria-pressed="true">中文</button><button id="lang-en" aria-pressed="false">English</button></div>
+  </div>
+
+  <details class="nums"><summary><span lang="zh">这是什么，和四个关键数字</span><span lang="en">What this is, and four headline numbers</span></summary>
+  <p class="lede">
+    <span lang="zh">一个个人实验。模拟器里推杆撞一下杯子，桌面摩擦对模型保密。模型只看撞击后最初零点几秒，要说出杯子会留在桌上、倒下还是掉下桌。下面的演示在你的浏览器里运行，你可以自己撞。</span>
+    <span lang="en">A personal experiment. In a simulator a pusher strikes a cup, and the table's friction is kept from the model. The model watches the first fraction of a second after the hit and has to say whether the cup stays, tips over or falls off. The demo below runs in your browser; you choose the strike.</span>
+  </p>
+  <div class="tiles">
+    <div class="tile"><b>0.956</b><span lang="zh">看 0.2 秒后说对结局的比例（读 3D 坐标的模型）。永远猜"留在桌上"是 0.720。</span><span lang="en">Share of outcomes called right after watching 0.2 s (model reading 3D poses). Always answering "stays" gives 0.720.</span></div>
+    <div class="tile"><b>0.924</b><span lang="zh">同一批击打，只看一台相机的画面。落点误差 1.27 厘米，读坐标是 0.19 厘米。</span><span lang="en">Same strikes, from one camera's frames only. Landing error 1.27 cm, against 0.19 cm from poses.</span></div>
+    <div class="tile"><b>0.892 <span style="display:inline;font-size:13px;color:var(--muted)">vs</span> 0.741</b><span lang="zh">只有 100 个标签时：先用无标签视频预训练（JEPA 式）对比从头训练。这是已知效应。</span><span lang="en">With 100 labels: pretraining on unlabelled video first (JEPA-style) against training from scratch. A known effect.</span></div>
+    <div class="tile"><b>0.759 → 0.912</b><span lang="zh">没见过的冰面：窄摩擦范围训练，对比把训练范围放宽。起作用的是数据范围。</span><span lang="en">Ice it never saw: trained on a narrow friction range, against a widened one. What helps is the range of the data.</span></div>
+  </div>
+
+  </details>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-demo" aria-selected="true" data-src="demo.html"><span lang="zh">撞杯子演示</span><span lang="en">Strike the cup</span></button>
+    <button role="tab" id="tab-net" aria-selected="false" data-src="net.html"><span lang="zh">网络内部</span><span lang="en">Inside the network</span></button>
+    <a id="open" href="demo.html" target="_blank" rel="noopener"><span lang="zh">在新标签页打开 ↗</span><span lang="en">Open in a new tab ↗</span></a>
+  </div>
+  <div class="frame" id="frame"><iframe src="demo.html" title="Strike demo" loading="lazy"></iframe></div>
+  <p class="note"><span lang="zh">演示会下载约 17 MB（物理引擎和模型权重），之后全部在你的浏览器里运行，不上传数据。</span><span lang="en">The demo downloads about 17 MB (a physics engine and the model's weights), then runs entirely in your browser; nothing is uploaded.</span></p>
+
+  <div class="cols">
+    <section>
+      <h2><span lang="zh">做了什么</span><span lang="en">What was done</span></h2>
+      <ul lang="zh">
+        <li>MuJoCo 里的桌子、杯子和推杆；每次击打的摩擦、力度、方向、高度都随机。</li>
+        <li>模型一：约 100 万参数的 GRU，读杯子和推杆的 3D 坐标，输出结局、落点和之后 2.4 秒的路径。演示里跑的就是它。</li>
+        <li>模型二：约 665 万参数的 Transformer，读一台相机的画面（先经过冻结的 DINOv2）。有带标签训练和 JEPA 式（在特征空间预测未来帧，不用标签）两种。</li>
+        <li>专门留出没见过的摩擦来测：中间挖掉一段（内插），和范围之外的冰面（外推）。</li>
+      </ul>
+      <ul lang="en">
+        <li>A table, a cup and a pusher in MuJoCo; friction, speed, direction and height are random for every strike.</li>
+        <li>Model one: a GRU of about 1 million weights that reads the 3D poses of cup and pusher and gives the outcome, the resting place and the path for the next 2.4 s. It is the one in the demo.</li>
+        <li>Model two: a transformer of about 6.65 million weights that reads one camera's frames (through a frozen DINOv2). Trained two ways: with labels, and JEPA-style (predicting future frames in feature space, no labels).</li>
+        <li>Friction it never saw is held out on purpose: a gap in the middle (interpolation) and ice beyond the range (extrapolation).</li>
+      </ul>
+    </section>
+    <section>
+      <h2><span lang="zh">内插可以，外推不行</span><span lang="en">Interpolation works, extrapolation does not</span></h2>
+      <table>
+        <thead><tr><th><span lang="zh">读坐标的模型，3 个种子</span><span lang="en">Pose model, 3 seeds</span></th><th><span lang="zh">看 0.2 秒</span><span lang="en">after 0.2 s</span></th><th><span lang="zh">看 0.3 秒</span><span lang="en">after 0.3 s</span></th></tr></thead>
+        <tbody>
+          <tr><td><span lang="zh">训练范围内（摩擦 0.10–1.00）</span><span lang="en">Inside the training range (friction 0.10–1.00)</span></td><td>0.963–0.967</td><td>0.980–0.981</td></tr>
+          <tr><td><span lang="zh">训练时挖掉的一段（0.25–0.40）</span><span lang="en">The gap left out of training (0.25–0.40)</span></td><td>0.966–0.973</td><td>0.987–0.988</td></tr>
+          <tr><td><span lang="zh">范围之外的冰面（0.04–0.08）</span><span lang="en">Ice beyond the range (0.04–0.08)</span></td><td>0.843–0.853</td><td>0.903</td></tr>
+        </tbody>
+      </table>
+      <p class="note"><span lang="zh">三组击打的难度不同（永远猜"留在桌上"分别是 0.725、0.825、0.435），所以行与行之间不能直接比高低。冰面上被直接告知摩擦的同款模型看 0.3 秒是 0.965。模型学到的是范围内的规律，不是能外推的定律。</span><span lang="en">The three sets differ in difficulty (always answering "stays" scores 0.725, 0.825 and 0.435), so rows are not directly comparable. On ice, the same model told the friction scores 0.965 after 0.3 s. The model learned regularities inside its range, not a law that extends beyond it.</span></p>
+    </section>
+    <section>
+      <h2><span lang="zh">这些结果不说明什么</span><span lang="en">What these results do not show</span></h2>
+      <ul lang="zh">
+        <li>全部是模拟数据，画面是渲染的，对错靠模拟器的真值判定。没有真实世界的数据。</li>
+        <li>没有复现任何一篇论文的数字。按 DINO-WM 形式做的缩小版规划实验最好 5/30，原因没有查清。</li>
+        <li>"无标签预训练省标签"和"范围外不行"都是已知结论，这里只是在一个小任务上量到了。</li>
+        <li>多数结果只有 1 到 3 个种子。相机是固定的，没有测过换角度。</li>
+        <li>图像编码器是现成的 DINOv2，没有从像素开始训练。</li>
+      </ul>
+      <ul lang="en">
+        <li>All data is simulated, the frames are rendered, and right or wrong is decided by the simulator's ground truth. No real-world data.</li>
+        <li>No paper's numbers were reproduced. A scaled-down planning experiment in the form of DINO-WM reached 5/30 at best, for reasons not yet found.</li>
+        <li>"Unlabelled pretraining saves labels" and "it fails outside the range" are known results; here they were measured on one small task.</li>
+        <li>Most results rest on 1 to 3 seeds. The camera is fixed; other viewpoints were not tested.</li>
+        <li>The image encoder is an off-the-shelf DINOv2; nothing was trained from pixels.</li>
+      </ul>
+    </section>
+    <section>
+      <h2><span lang="zh">正在做和接下来</span><span lang="en">In progress and next</span></h2>
+      <ul lang="zh">
+        <li>正在跑：加第二台相机（俯视），看多一个视角能补回多少落点精度。</li>
+        <li>第一批做完：开源视频生成模型 Wan2.1-VACE（13 亿参数，未针对这个场景训练）看 5 帧后续写 48 段击打，“掉不掉”判对 36 段，画面定格不动是 40 段。只测了一个模型、一个随机种子。</li>
+        <li>打算做：每次击打换相机角度；学习的部分只估状态和摩擦，轨迹交给物理公式或模拟器去算，看能不能外推。</li>
+      </ul>
+      <ul lang="en">
+        <li>Running: a second camera (top view), to see how much landing accuracy another viewpoint recovers.</li>
+        <li>First batch done: an open video-generation model, Wan2.1-VACE (1.3 billion parameters, not trained on this scene), continued 48 strikes from 5 frames. It got “falls or stays” right in 36; a frozen picture gets 40. One model and one seed only.</li>
+        <li>Planned: a different camera angle per strike; and a split where the learned part only estimates state and friction while the path is computed by physics, to see whether that extrapolates.</li>
+      </ul>
+      <p class="note"><span lang="zh">工具：MuJoCo（浏览器版，Apache-2.0）、three.js（MIT）、PyTorch。浏览器里的模型和 PyTorch 的输出相差不到百万分之二。</span><span lang="en">Tools: MuJoCo (WebAssembly build, Apache-2.0), three.js (MIT), PyTorch. The model in the browser differs from PyTorch's output by less than two parts in a million.</span></p>
+    </section>
+  </div>
+  <footer><span lang="zh">Dalin Huang 的个人研究项目。数字来自项目的实验记录，更新时会改这里的日期。</span><span lang="en">A personal research project by Dalin Huang. Numbers come from the project's experiment log; the date above changes when they do.</span></footer>
+</div>
+<script>
+  const body = document.body, zh = document.getElementById('lang-zh'), en = document.getElementById('lang-en');
+  function setLang(lang, keep) {
+    body.dataset.lang = lang;
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    zh.setAttribute('aria-pressed', lang === 'zh');
+    en.setAttribute('aria-pressed', lang === 'en');
+    if (keep) try { localStorage.setItem('cupLabLang', lang); } catch {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('cupLabLang'); } catch {}
+  setLang(saved || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'), false);
+  zh.addEventListener('click', () => setLang('zh', true));
+  en.addEventListener('click', () => setLang('en', true));
+
+  // Two frames, kept alive: switching tabs does not restart the demo. The network view opens on
+  // the last strike made in the demo (the demo leaves it in this browser's storage).
+  const frame = document.getElementById('frame'), tabs = [...document.querySelectorAll('[role=tab]')], open = document.getElementById('open');
+  const frames = { 'demo.html': frame.querySelector('iframe') };
+  let shown = null;
+  const lastStrike = () => { try { return localStorage.getItem('cupLabLastStrike'); } catch { return null; } };
+  try { localStorage.removeItem('cupLabLastStrike'); } catch {}  // a strike from an earlier visit is not "the one you just made"
+  tabs.forEach((t) => t.addEventListener('click', () => {
+    tabs.forEach((o) => o.setAttribute('aria-selected', o === t));
+    const page = t.dataset.src, strike = page === 'net.html' ? lastStrike() : null;
+    const url = strike ? `${page}#${strike}` : page;
+    if (page === 'net.html' && shown !== url) {  // a new frame: a change of the part after '#' alone would not reload the page
+      frames[page]?.remove();
+      frames[page] = document.createElement('iframe');
+      frames[page].title = 'Inside the network';
+      frames[page].src = url;
+      frame.append(frames[page]);
+      shown = url;
+    }
+    for (const [name, f] of Object.entries(frames)) f.style.display = name === page ? 'block' : 'none';
+    open.href = url;
+  }));
+</script>
+</body>
+</html>

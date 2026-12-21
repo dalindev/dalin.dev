@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Strike the cup: can a model tell how slippery the table is?">撞杯子：模型能看出桌面有多滑吗</title>
+<script type="module">import { applyLang } from './js/i18n.js'; applyLang();</script>
+<script type="importmap">{"imports": {"three": "./vendor/three/three.module.js"}}</script>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #e3dfd7; --track: #ece8e0;
+    --model: #f47230; --real: #257de0; --accent: #257de0; --told: #00b894; --good: #1f8a4c; --bad: #c2362b;
+    --scene-bg: #e9edf2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --panel: #1f1e1c; --ink: #f0ede6; --muted: #a09c92; --line: #34322e; --track: #2b2a27;
+      --model: #f58a52; --real: #5aa2f0; --accent: #5aa2f0; --told: #2fd0ac; --good: #4cc27d; --bad: #ef6b5e;
+      --scene-bg: #1b1e23;
+    }
+  }
+  body[data-lang="zh"] [lang="en"], body[data-lang="en"] [lang="zh"] { display: none; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+  #stage { position: relative; min-height: 320px; background: var(--scene-bg); }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #banner { position: absolute; left: 16px; top: 14px; right: 16px; pointer-events: none; display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  #status { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 600; max-width: 100%; }
+  #legend { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 20px; }
+  aside a { color: var(--accent); }
+  h1 { font-size: 18px; line-height: 1.3; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 6px; font-size: 13px; }
+  h2 { font-size: 12px; letter-spacing: .04em; color: var(--muted); font-weight: 600; margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  details.more { margin-top: 6px; }
+  details.more summary { cursor: pointer; }
+  .row { display: grid; grid-template-columns: 86px minmax(0, 1fr) 58px; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { color: var(--ink); }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  select { width: 100%; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+  .wide { grid-template-columns: 86px minmax(0, 1fr); }
+  .buttons { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 8px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; flex: 1 1 auto; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+  .warn { color: var(--bad); font-size: 12.5px; margin: 8px 0 0; min-height: 1.2em; }
+  .bar { display: grid; grid-template-columns: 70px minmax(0, 1fr) 44px; align-items: center; gap: 8px; margin: 5px 0; }
+  .track { height: 10px; background: var(--track); border-radius: 0 4px 4px 0; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--model); border-radius: 0 4px 4px 0; transition: width .25s; }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .told .fill { background: var(--told); }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 10px 0 2px; display: flex; align-items: center; gap: 6px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  dl { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 4px 8px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .ok { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; }
+  details { margin-top: 18px; color: var(--muted); font-size: 12.5px; }
+  details p { margin: 6px 0; }
+  @media (max-width: 860px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body data-lang="zh">
+<div id="stage">
+  <div id="banner">
+    <div id="status" role="status" aria-live="polite"><span lang="zh">正在加载物理引擎和模型…</span><span lang="en">Loading the physics engine and the model…</span></div>
+    <div id="legend" aria-label="图例" data-en-aria-label="Legend">
+      <span class="key"><span class="dot" style="background: var(--model)"></span><span lang="zh">模型的预测（半透明杯子和路线）</span><span lang="en">The model's prediction (see-through cup and path)</span></span>
+      <span class="key"><span class="dot" style="background: var(--real)"></span><span lang="zh">实际发生的</span><span lang="en">What actually happens</span></span>
+    </div>
+  </div>
+</div>
+<aside>
+  <h1><span lang="zh">撞杯子：模型能看出桌面有多滑吗</span><span lang="en">Strike the cup: can a model tell how slippery the table is?</span></h1>
+  <p class="lede"><span lang="zh">你来撞。模型不知道桌面有多滑，只看撞击后的一小段，然后说出结局。</span><span lang="en">You strike. The model does not know how slippery the table is; it watches a short stretch after the hit, then says how it ends.</span> <a href="net.html"><span lang="zh">看网络内部 →</span><span lang="en">Inside the network →</span></a></p>
+
+  <h2><span lang="zh">这一击</span><span lang="en">This strike</span></h2>
+  <div class="row"><label for="direction"><span lang="zh">方向</span><span lang="en">Direction</span></label><input id="direction" type="range" min="-180" max="180" step="1" value="20"><output id="direction-v"></output></div>
+  <div class="row"><label for="speed"><span lang="zh">速度</span><span lang="en">Speed</span></label><input id="speed" type="range" min="0.2" max="1.6" step="0.01" value="0.8"><output id="speed-v"></output></div>
+  <div class="row"><label for="height"><span lang="zh">击中高度</span><span lang="en">Hit height</span></label><input id="height" type="range" min="20" max="95" step="1" value="35"><output id="height-v"></output></div>
+  <div class="row"><label for="offset"><span lang="zh">左右偏移</span><span lang="en">Side offset</span></label><input id="offset" type="range" min="-30" max="30" step="1" value="0"><output id="offset-v"></output></div>
+
+  <h2><span lang="zh">桌子和杯子</span><span lang="en">Table and cup</span></h2>
+  <div class="row wide"><label for="surface"><span lang="zh">桌面</span><span lang="en">Table</span></label>
+    <select id="surface">
+      <option value="0.05" data-en="Friction 0.05, like ice (more slippery than anything seen in training)">摩擦 0.05，像冰面（比训练见过的更滑）</option>
+      <option value="0.12" data-en="Friction 0.12, very slippery">摩擦 0.12，很滑</option>
+      <option value="0.32" data-en="Friction 0.32 (the stretch deliberately left out of training)">摩擦 0.32（训练时故意留空的一段）</option>
+      <option value="0.5" selected data-en="Friction 0.5, like a wooden table">摩擦 0.5，像木桌</option>
+      <option value="0.9" data-en="Friction 0.9, like a rubber mat">摩擦 0.9，像橡胶垫</option>
+      <option value="1.4" data-en="Friction 1.4 (grippier than anything seen in training)">摩擦 1.4（比训练见过的更涩）</option>
+      <option value="secret" data-en="Random, not shown to you for now">随机，先不告诉你</option>
+    </select>
+  </div>
+  <details class="more"><summary><span lang="zh">更多设置：桌子大小、杯子位置、播放速度</span><span lang="en">More settings: table size, cup position, playback speed</span></summary>
+  <div class="row"><label for="size"><span lang="zh">桌子边长</span><span lang="en">Table side</span></label><input id="size" type="range" min="40" max="68" step="1" value="54"><output id="size-v"></output></div>
+  <div class="row"><label for="cupx"><span lang="zh">杯子左右</span><span lang="en">Cup left–right</span></label><input id="cupx" type="range" min="-100" max="100" step="1" value="0"><output id="cupx-v"></output></div>
+  <div class="row"><label for="cupy"><span lang="zh">杯子前后</span><span lang="en">Cup front–back</span></label><input id="cupy" type="range" min="-100" max="100" step="1" value="0"><output id="cupy-v"></output></div>
+
+  <div class="row wide"><label for="slow"><span lang="zh">播放速度</span><span lang="en">Playback speed</span></label>
+    <select id="slow">
+      <option value="1" data-en="Normal">正常</option>
+      <option value="0.5" selected data-en="Slow motion 0.5×">慢放 0.5 倍</option>
+      <option value="0.2" data-en="Slow motion 0.2×">慢放 0.2 倍</option>
+    </select>
+  </div>
+  </details>
+  <div class="row wide"><label for="watch"><span lang="zh">模型看到</span><span lang="en">Model sees</span></label>
+    <select id="watch">
+      <option value="5" data-en="0.1 s after the hit">撞击后 0.1 秒</option>
+      <option value="10" data-en="0.2 s after the hit">撞击后 0.2 秒</option>
+      <option value="15" selected data-en="0.3 s after the hit">撞击后 0.3 秒</option>
+      <option value="25" data-en="0.5 s after the hit">撞击后 0.5 秒</option>
+    </select>
+  </div>
+  <div class="buttons">
+    <button id="go" class="primary" disabled><span lang="zh">开始撞击</span><span lang="en">Strike</span></button>
+    <button id="random" disabled><span lang="zh">随机一击</span><span lang="en">Random strike</span></button>
+    <button id="reset" disabled><span lang="zh">重置</span><span lang="en">Reset</span></button>
+  </div>
+    <p class="warn" id="warn"></p>
+
+  <h2><span lang="zh">模型的预测</span><span lang="en">The model's prediction</span></h2>
+  <div id="prediction"><p class="empty"><span lang="zh">撞击后会在这里显示。</span><span lang="en">Shown here after the hit.</span></p></div>
+
+  <h2><span lang="zh">实际结果</span><span lang="en">Actual result</span></h2>
+  <div id="result"><p class="empty"><span lang="zh">放完后会在这里对比。</span><span lang="en">Compared here once the playback ends.</span></p></div>
+
+  <details class="more" style="margin-top:14px"><summary><span lang="zh">记录</span><span lang="en">History</span></summary>
+  <div id="history"><p class="empty"><span lang="zh">还没有记录。</span><span lang="en">Nothing yet.</span></p></div>
+  </details>
+
+  <details>
+    <summary><span lang="zh">这个模型是什么</span><span lang="en">What this model is</span></summary>
+    <p lang="zh">一个约 100 万参数的小网络，在 4 万次模拟击打上训练。它读的是杯子和推杆每 1/50 秒的 3D 位置和姿态（加了 1 毫米的测量噪声），不是画面。</p>
+    <p lang="en">A small network of about 1 million parameters, trained on 40,000 simulated strikes. It reads the 3D positions and orientations of the cup and the pusher every 1/50 s (with 1 mm of measurement noise added), not images.</p>
+    <p lang="zh">它从不被告知摩擦。训练时桌面摩擦在 0.10 到 1.00 之间，其中 0.25 到 0.40 一段被故意留空。范围之外的桌面，它会出错。</p>
+    <p lang="en">It is never told the friction. In training the table's friction ranged from 0.10 to 1.00, with the stretch from 0.25 to 0.40 deliberately left out. On tables outside that range it gets things wrong.</p>
+    <p lang="zh">对照的那一个模型结构相同，但被直接告知摩擦。</p>
+    <p lang="en">The comparison model has the same structure but is told the friction directly.</p>
+    <p lang="zh">物理由 MuJoCo 的浏览器版在本页计算，和训练用的模拟器是同一个版本，模型也在本页运行，没有服务器。</p>
+    <p lang="en">The physics is computed on this page by MuJoCo's browser build, the same version as the simulator used in training. The model also runs on this page; there is no server.</p>
+  </details>
+</aside>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
