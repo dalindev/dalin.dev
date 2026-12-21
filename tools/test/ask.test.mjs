@@ -248,13 +248,13 @@ await item('askui-A2 a 👍/👎 on a pick or a "tell me more" answer renews the
 
 await item('askui-A3 askui-A4 askui-X2 after a retrain moves the answer out of the bars: the bars, the stats p, the rows and the guesses', async () => {
   const E = await page(true), NN = E.ROUTER.NN, q = 'which graphql client did the team pick?';
-  E.reseed(2); E.$('#retrain').click(); await E.clock.idle();
+  E.reseed(1); E.$('#retrain').click(); await E.clock.idle();
   await E.ask(q);
-  const L0 = E.LLM._().last, ctx = E.KB.find(t => t.id === 'combyne').ctx[0];
-  ok(L0.by === 'classifier' && L0.it.id === 'combyne', 'askui-A3 (setup) after seed 2 the network answers it with combyne', `by=${L0.by} it=${L0.it.id}`);
-  E.reseed(3); E.$('#retrain').click(); await E.clock.idle();
+  const L0 = E.LLM._().last, ctx = E.KB.find(t => t.id === 'team').ctx[0];
+  ok(L0.by === 'classifier' && L0.it.id === 'team', 'askui-A3 (setup) after seed 1 the network answers it with team', `by=${L0.by} it=${L0.it.id}`);
+  E.reseed(13); E.$('#retrain').click(); await E.clock.idle();
   const d1 = E.ROUTER.decide(q);
-  ok(d1.id !== 'combyne' && !E.LLM._().bars.some(b => b.c === L0.pickC), 'askui-A3 (setup) after seed 3 it would answer otherwise, and combyne is not in the five bars', `now ${d1.id}`);
+  ok(d1.id !== 'team' && !E.LLM._().bars.some(b => b.c === L0.pickC), 'askui-A3 (setup) after seed 13 it would answer otherwise, and team is not in the five bars', `now ${d1.id}`);
   ok(srcRow(E) === ctx, 'askui-A4 after the retrain the "src" row is about the answer on screen', `src row ${JSON.stringify(srcRow(E))}, want ${JSON.stringify(ctx)}`);
   ok(/^asked again now · /.test(E.verdict() || ''), 'askui-A4 and the verdict says it is the decision if asked again now', E.verdict());
   ok(!pRule(E), 'askui-A3 after the retrain: the stats p is plain only when it is the lit bar\'s or the first row\'s', pRule(E));
@@ -281,9 +281,9 @@ await item('askui-X2 "or did you mean" goes by how sure the network is of the an
   const E = await page(true), NN = E.ROUTER.NN, q = 'shopify agents';
   await E.ask(q);
   const c = E.LLM._().last.pickC;
-  E.reseed(41); E.$('#retrain').click(); await E.clock.idle();
+  E.reseed(17); E.$('#retrain').click(); await E.clock.idle();
   const d = E.ROUTER.decide(q);
-  ok(E.LLM._().last.by === 'classifier' && d.c !== c && d.p >= 0.5 && d.nn.p[c] < 0.5, 'askui-X2 (setup) after seed 41 the network is over 50% sure of another answer, and under 50% of the one on screen', `now ${d.id} ${f2(d.p)}, on screen ${NN.ids[c]} ${f2(d.nn.p[c])}`);
+  ok(E.LLM._().last.by === 'classifier' && d.c !== c && d.p >= 0.5 && d.nn.p[c] < 0.5, 'askui-X2 (setup) after seed 17 the network is over 50% sure of another answer, and under 50% of the one on screen', `now ${d.id} ${f2(d.p)}, on screen ${NN.ids[c]} ${f2(d.nn.p[c])}`);
   const chip = E.doc.querySelectorAll('#llm-rel .pchip').find(b => b.dataset.pick === d.id);
   ok(/OR DID YOU MEAN/.test(E.$('#llm-rel').textContent) && !!chip && chip.querySelector('small').textContent === Math.round(100 * d.p) + '%', 'askui-X2 it offers that answer under "or did you mean", with the network\'s number now', E.$('#llm-rel').textContent);
 });
@@ -419,7 +419,7 @@ await item('ask:2 a retrain that ends under a pick or "tell me more" shows the n
   ok(/second part of the same answer/.test(E.verdict() || ''), 'ask:2 tell me more: the verdict still says which answer it continues', E.verdict());
   // (d) the other order: "tell me more" (from (c)) has finished, then a retrain after which the network would pick another answer
   ok(E.LLM._().last.by === 'follow-up' && E.LLM._().last.pickC === c3 && !E.LLM._().busy, 'ask:2 (setup) "tell me more" has finished and is on screen', `by=${E.LLM._().last.by}`);
-  E.reseed(2); E.$('#retrain').click(); await E.clock.idle();
+  E.reseed(14); E.$('#retrain').click(); await E.clock.idle();
   const d5 = E.ROUTER.decide(q3), lit5 = litBar();
   ok(d5.c !== c3, 'ask:2 (setup) after this retrain too the network would pick another answer', `continued ${NN.ids[c3]}, now ${d5.id}`);
   ok(!!lit5 && lit5.c === c3, 'ask:2 retrain after tell me more: the lit bar is the answer being continued, not the new pick', `lit ${lit5 ? NN.ids[lit5.c] : '(none)'}, continued ${NN.ids[c3]}, new pick ${d5.id}`);
@@ -493,7 +493,7 @@ await item('askui3 after a retrain or a finished 👍/👎 step the stats line h
 
 await item('askui4 after a retrain a bar is lit only when the network chose the answer', async () => {
   const E = N, NET = ['classifier', 'exact match', 'keywords', 'out of scope'];
-  for (const [q, s] of [['test', 41], ['zxqv blorptang', 42], ['agents or postgres maybe', 43], ['你好 weather', 44]]) {
+  for (const [q, s] of [['test', 41], ['zxqv blorptang', 50], ['resume or agents maybe', 51], ['你好 weather', 46]]) {
     await E.ask(q);
     const by0 = E.LLM._().last.by;
     E.reseed(s); E.$('#retrain').click(); await E.clock.idle();
@@ -503,7 +503,7 @@ await item('askui4 after a retrain a bar is lit only when the network chose the 
   }
   // a network answer that the retrained network would no longer give: nothing lit, and the note says what it would do in the verdict's words
   await E.ask('shopify agents');
-  E.reseed(6); E.$('#retrain').click(); await E.clock.idle();
+  E.reseed(47); E.$('#retrain').click(); await E.clock.idle();
   const d = E.ROUTER.decide('shopify agents'), lit = litBar(E);
   ok(E.LLM._().last.by === 'classifier' && d.by === 'not sure', 'askui4 (setup) "shopify agents" was a classifier answer and is "not sure" after the retrain', `now ${d.by}`);
   ok(!lit && / · it would now answer: I don't know$/.test(E.$('#fb-msg').textContent), 'askui4 no bar lit, and #fb-msg says it would now answer "I don\'t know"', `lit ${lit ? lit.w.textContent : '(none)'} · ${E.$('#fb-msg').textContent}`);
@@ -566,7 +566,7 @@ await item('askui-A1 "tell me more" while an answer is still being typed continu
 await item('askui-A5 askui-G1 a result another run cut short is said once, and says which question it was for', async () => {
   const E = await page(false), msg = () => E.$('#fb-msg').textContent;
   // a step cut short by a pick that ends inside the step's show, then a second step: the first one's result is not said later
-  await E.ask('where are you based');
+  await E.ask('is coding dead');
   for (let k = 0; k < 4 && !E.$('#llm-rel .pchip'); k++) { E.$('#fb-down').click(); await E.clock.idle(); }
   const pick = E.$('#llm-rel .pchip')?.dataset.pick;
   ok(!!pick, 'askui-A5 (setup) after a 👎 the answer offers guesses to pick from', `by=${E.LLM._().last.by}`);
@@ -577,7 +577,7 @@ await item('askui-A5 askui-G1 a result another run cut short is said once, and s
   ok(/^real step · /.test(msg()), 'askui-A5 (setup) the second step reports its own result', JSON.stringify(msg()));
   // the first step counted and was saved, so it is reported too, ahead of the second and in the same line
   const two = msg().match(/real step · loss [\d.]+ → [\d.]+ · p\(([^)]+)\) [\d.]+ → [\d.]+/g) || [];
-  ok(two.length === 2 && two[0].includes(`p(${E.ANS_LABEL('contact')})`) && two[1].includes(`p(${E.ANS_LABEL(pick)})`), 'askui-A5 the step the pick cut short is reported with the second step: no step goes unsaid', JSON.stringify(msg()));
+  ok(two.length === 2 && two[0].includes(`p(${E.ANS_LABEL('aijobs')})`) && two[1].includes(`p(${E.ANS_LABEL(pick)})`), 'askui-A5 the step the pick cut short is reported with the second step: no step goes unsaid', JSON.stringify(msg()));
   await E.ask('zxqv blorptang');
   ok(msg() === '', 'askui-A5 a new question afterwards ends with an empty #fb-msg', JSON.stringify(msg()));
   // a step cut short by a new question: said when that question's answer has settled, naming the question it was for

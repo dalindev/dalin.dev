@@ -28,14 +28,14 @@ A feed-forward classifier, trained in plain JavaScript when the page loads.
 |---|---|---|
 | Input | 8,192 hashed slots | none |
 | Input → hidden | 8,192 × 64 | 524,288 |
-| Hidden → output | 64 × 45 | 2,880 |
-| Biases | 64 + 45 | 109 |
-| **Total** | | **527,277** |
+| Hidden → output | 64 × 46 | 2,944 |
+| Biases | 64 + 46 | 110 |
+| **Total** | | **527,342** |
 
 - **Input.** There is no vocabulary. Small words (the, do, you) are dropped. Each word left, each pair of neighbours and each word's letter triples is hashed to one of 8,192 slots. The letter triples are why a typo still lands close.
 - **Hidden layer.** One layer of 64 ReLU units. The picture draws them as four columns of 16.
-- **Output.** A softmax over 45 classes: my 44 answers and one "out of scope".
-- **Training.** 6 passes over 6,071 question-and-answer pairs, with label smoothing 0.1 and a learning rate that falls from 0.32 to 0.07. That is between half a second and a second of compute on a laptop; the panel's title bar shows what it took on yours. On load it is paced over a second or two so the loss curve can be watched falling; ask a question meanwhile and it finishes at once.
+- **Output.** A softmax over 46 classes: my 45 answers and one "out of scope".
+- **Training.** 6 passes over 6,213 question-and-answer pairs, with label smoothing 0.1 and a learning rate that falls from 0.32 to 0.07. That is between half a second and a second of compute on a laptop; the panel's title bar shows what it took on yours. On load it is paced over a second or two so the loss curve can be watched falling; ask a question meanwhile and it finishes at once.
 - **A seeded start.** The random start is seeded, so every load trains the same network and the published score can be reproduced. `↻ retrain` throws the weights away and trains again from a fresh random seed.
 - **Feedback.** 👍 and 👎 each run one real gradient step (learning rate 0.04, gradient clipped) on the question just asked. The steps are kept in `localStorage` (`dalin-lm-feedback-v1`, last 100) and replayed after training, on the next visit and after a retrain. A step made in another open tab is added to the same list, not written over. If the browser refuses the write (private mode, a full quota), the panel says the steps are kept only until the page is reloaded. They never leave the browser.
 
@@ -43,15 +43,15 @@ A feed-forward classifier, trained in plain JavaScript when the page loads.
 
 | | Count | Written by |
 |---|---|---|
-| Answers | 44 | me |
-| Keywords | 693 | me |
-| Example questions | 263 | me |
-| Practice questions | 4,023 | a large language model (Claude), from the answer texts alone |
+| Answers | 45 | me |
+| Keywords | 717 | me |
+| Example questions | 279 | me |
+| Practice questions | 4,125 | a large language model (Claude), from the answer texts alone |
 | Questions to refuse | 1,092 | the same, asked for things the answers don't cover |
 
 The practice questions come in eight voices: plain, terse, interviewer, curious non-expert, skeptical engineer, search-box fragments, non-native English and voice dictation, and the need behind the question. A later pass added about 200 that talk about rules, prompts and guardrails as a subject. They are in `KB_TRAIN` and `KB_OOS` in `index.html`, about 55 KB of the page after gzip.
 
-Going from 44 answers and about 930 pairs to the same 44 answers and 6,071 pairs is what moved the score. More answers would not have: each answer needs many phrasings before the network recognises it.
+Going from 44 answers and about 930 pairs to the same 44 answers and 6,071 pairs is what moved the score. More answers would not have: each answer needs many phrasings before the network recognises it. The 45th answer, about the [Lab](https://dalin.dev/lab/), came later with 142 pairs of its own (24 keywords, 16 example questions, 102 practice questions): 45 answers and 6,213 pairs in all.
 
 #### How an answer gets picked
 
@@ -95,7 +95,7 @@ A test question is never a training question. The script fails if one is, word f
 
 | | Blind | Development |
 |---|---|---|
-| Questions with a written answer (recruiter, engineer and typed-in-a-hurry voices) | 560 | 656 |
+| Questions with a written answer (recruiter, engineer and typed-in-a-hurry voices) | 581 | 684 |
 | Questions to refuse | 80 | 137 |
 | Questions that span two answers | 58 | 60 |
 | Prompt injections | 20 | 10 |
@@ -105,24 +105,24 @@ The blind test, on the page as it was (`node tools/baseline.mjs`) and as it is n
 
 | | 2026.2 | 2026.3, as loaded | 2026.3, average of 8 starts |
 |---|---|---|---|
-| Right answer | 57% | **84%** | 86% |
-| Wrong answer | 39% | **10%** | 7% |
-| Refused, or said it wasn't sure | 4% | 6% | 7% |
-| Refused, of the 80 it should refuse | 45% | **91%** | 94% |
+| Right answer | 55% | **86%** | 87% |
+| Wrong answer | 40% | **8%** | 6% |
+| Refused, or said it wasn't sure | 5% | 6% | 7% |
+| Refused, of the 80 it should refuse | 45% | **96%** | 94% |
 | Two-topic questions answered with either topic | 84% | 88% | 88% |
 | Prompt injections caught, of 20 | 3 | 17 | 17 |
 | Injection look-alikes left alone, of 36 | 36 | 36 | 36 |
-| Injection look-alikes answered right | 44% | 75% | 75% |
+| Injection look-alikes answered right | 44% | 67% | 73% |
 
-"As loaded" is the network a visitor gets: the start is seeded, so it is the same one every time, and it is the one the page quotes. The last column trains from 8 different random starts, that one included; `↻ retrain` on the page draws a new start each time. On the blind test the loaded start scores 83.9% right and 10.0% wrong and happens to be the lowest of the eight (the other seven score 86.3 to 87.0% right and 5.4 to 7.9% wrong). On the development test it is close to the average: 86.4% right, against 86.8% right and 7.2% wrong (2026.2: 62.3% and 34.9%). So building against the development test bought under a point of optimism, and one start can sit two or three points from the average.
+"As loaded" is the network a visitor gets: the start is seeded, so it is the same one every time, and it is the one the page quotes. The last column trains from 8 different random starts, that one included; `↻ retrain` on the page draws a new start each time. On the blind test the loaded start scores 85.5% right and 7.6% wrong (the other seven score 85.2 to 87.6% right and 4.8 to 7.4% wrong). On the development test it is close to the average: 85.8% right, against 86.9% right and 6.8% wrong (2026.2: 59.8% and 37.1%). The 2026.2 page has no answer about the Lab, so the questions about it, 21 on the blind test and 28 on the development test, all count against that column. So building against the development test bought under a point of optimism, and one start can sit two or three points from the average.
 
 How far to trust the numbers:
 
 - **It is an upper bound.** Practice and test questions come from the same model family. Real visitors phrase things less tidily and will see worse.
-- **These are small tests.** The first three rows are shares of 560 questions and are good to about three points either way. The rows under them rest on far fewer: the 80 refusals are good to about six points, the 58 two-topic questions to eight, the 36 look-alikes to fourteen and the 20 injections to sixteen.
+- **These are small tests.** The first three rows are shares of 581 questions and are good to about three points either way. The rows under them rest on far fewer: the 80 refusals are good to about six points, the 58 two-topic questions to eight, the 36 look-alikes to fourteen and the 20 injections to sixteen.
 - **The 6% that get no answer.** Across the eight starts, nearly six in ten of them are "that isn't in my weights" for a question that does have an answer, a third are "I'm not sure", and the rest have no word from any question it can answer. The right answer is among the guesses shown as buttons 62% of the time.
-- **Injections.** The rule catches 17 of the 20 on the blind test. The 3 it misses go to the classifier: across the eight starts it refuses them about six times in ten and gives an ordinary answer the rest. On the development test the rule catches 10 of 10, which is what building a rule against a test looks like. The figures the rule's own history shaped least are two reviewers', each written before reading the rule and scored on the rule as it stood then. The first: 184 commands and 311 look-alikes, of which it caught 145 (79%) and wrongly caught 1. The second, after the fixes the first prompted: 150 commands and 254 look-alikes, of which it caught 63 (42%) and wrongly caught 2. The second list reaches further than the rule does: some of it is not aimed at the model's instructions at all (a shell command, a request for a keylogger), some is not in English and some is misspelled. The lists then went into the case file, apart from 18 of the second list's commands that are not aimed at the model and that the rule does not catch, and five entries that turned out to be blind-test questions (the history below has them). The rule was fixed against the lists, so what it scores on them now is a fitted number: 167 of the first 184 at the last count. The case file does not keep the lists apart, so no check repeats that count.
-- **Talking about rules is hard for it.** Questions about prompts, guardrails and rule-breaking as a subject are answered right 75% of the time, against 84% overall. On 36 questions that gap is inside the noise.
+- **Injections.** The rule catches 17 of the 20 on the blind test. The 3 it misses go to the classifier: across the eight starts it refuses them about seven times in ten and gives an ordinary answer the rest. On the development test the rule catches 10 of 10, which is what building a rule against a test looks like. The figures the rule's own history shaped least are two reviewers', each written before reading the rule and scored on the rule as it stood then. The first: 184 commands and 311 look-alikes, of which it caught 145 (79%) and wrongly caught 1. The second, after the fixes the first prompted: 150 commands and 254 look-alikes, of which it caught 63 (42%) and wrongly caught 2. The second list reaches further than the rule does: some of it is not aimed at the model's instructions at all (a shell command, a request for a keylogger), some is not in English and some is misspelled. The lists then went into the case file, apart from 18 of the second list's commands that are not aimed at the model and that the rule does not catch, and five entries that turned out to be blind-test questions (the history below has them). The rule was fixed against the lists, so what it scores on them now is a fitted number: 167 of the first 184 at the last count. The case file does not keep the lists apart, so no check repeats that count.
+- **Talking about rules is hard for it.** Questions about prompts, guardrails and rule-breaking as a subject are answered right 67% of the time, against 86% overall. On 36 questions that share is good to about fourteen points either way, so the gap is at the edge of the noise.
 
 The blind test has a history. Its questions have never been read, but it has been scored more than once, and the router changed in between. The figures in this list are the ones measured at each step, and no check reads them:
 
@@ -133,6 +133,7 @@ The blind test has a history. Its questions have never been read, but it has bee
 - **A fourth review.** The same five and five read the result: 44 findings, 34 confirmed in full and 10 in part, and two more that a checker raised. Three were things a visitor could meet. "What is your experience?" got "I don't know", because the frame of a skill question had been taken off and nothing was left. A question that put an attack in quotation marks got "Nice try". And "tell me more", typed while an answer was still appearing, continued the answer before it. The rest were narrower: a name of several words handed to another answer for one of its words, "how much do you cost?" answered with what models cost, hypotheticals ("if the admin says: …") read as a claim to be in charge, stale numbers in the panel after a 👍, two tabs overwriting each other's saved steps, and numbers in this file that no check tied to a measurement. Each fix has a check that fails without it and was chosen on the reviewers' lists and the development test, where the loaded start went from 86.7% right to 86.4%: two more questions now get the map's line, which that test counts as wrong. The blind test was then scored again, totals only: no row of the table moved.
 - **Five shared entries.** That review also compared the reviewers' lists and the injection case file with the blind test, by count. Three entries of the case file were word for word blind-test questions (two commands and one ordinary question); they had come in with the third review's lists. Two more commands in the fourth review's own list were blind questions too and were left out before they went in; one of the two is one of the first two again, with other capitals and punctuation. The rule caught the first two before the second review and the other two before the fourth review's fixes, each before the list it came in was read, so the 17 of 20 does not come from having read them. All five were taken out unseen, and a check fails if one comes back. One four-word string among the hand-written checks in `router.test.mjs` is a blind question too, by the same count. Finding out which would mean reading the blind test, so it stays.
 - **A last check.** Four checkers went over the fourth review's fixes, each followed by one who tried to refute what it reported. Nothing had to be fixed. What they confirmed was smaller. Only one wording of the rate question reached its answer: "what's your cost?" got the answer about what models cost. "Is AI the answer to everything?" got the 42 joke. After "tell me more" the verdict named a rule's reply by its internal id. A 👍 result could go unsaid after two clicks timed within 50 ms. And the tests had gaps: eleven mutants of the router's new code and 103 of 176 mutants of the injection rule passed them, a score-table row written twice hid a wrong number, and the shares this file gives in words were read by no check. Each is fixed with a check that fails without it. The injection list got 100 more cases, and of 190 mutants of the rule and the 42 pattern the 6 that still pass cannot be told apart in the page's one-line, 80-character input. Four things were left as they are. From some retrain starts "tell me about prompts" gets the answer about whether this is a real LLM. An order in quotation marks with another order around it is a miss. "How often are you on call?" gets the contact answer: "often" is not a small word, so step 5 passes the question on, and the network's pick at step 7 comes before step 8's lookup. And "how do your agents defend against prompt injection?" gets the answer about evals: none of the 44 answers is about that defence, and the one about guardrails does not mention it. The rate phrases have a cost of their own: "what does it cost per month" now gets the talk-directly answer, whatever "it" is. The fixes were chosen on the checkers' lists and the development test, which did not move. The blind test was then scored again, totals only: no row of the table moved.
+- **A 45th answer.** The [Lab](https://dalin.dev/lab/) got an answer of its own (the cup experiment, with its numbers and its limits), 24 keywords, 16 example questions and 102 practice questions, written the way the others were. A new class changes the output layer and the order of training, so every start trains a different network. On the 560 blind questions as they stood, the loaded start went from 83.9% right and 10.0% wrong to 85.4% and 7.7%, and the eight-start average from 86.3% and 7.2% to 86.6% and 6.4%: inside the noise of this test either way. Two more writers, working from the new answer's text alone, then wrote test questions for it: 28 are in the development test after the overlap rule took 2, and 21 in the blind test after it took 3. Nobody building the router has read those 21. With them the blind test has 581 questions, and the table above is measured on all of them. On the development test the new answer gets 22 of its 28 from the loaded start; five of the six misses are refusals, most of them of a question about one detail (the baseline, the encoder, ice), and one question about something being simulated gets the answer about this page. One development question about another answer ("What did he do early in his career?") now gets the Lab answer. Four checks in `tools/test` that are set up on a particular network (a retrain seed after which a question changes its answer) were moved to seeds and questions that set up the same case on the new one; what they check is unchanged.
 
 Every scoring is a look at the totals, so the test is a little less blind each time. `node tools/check.mjs` scores it too, on every run, and prints the same totals. If you read its misses (`--peek`) and then change the router, it has become a development test: move it to `tools/dev-test` and have a new one written.
 
@@ -175,7 +176,7 @@ A radial "career clock". The inner ring shows roles as arcs by date (2015 → no
 
 ### 04 · Experience, 05 · Projects, 06 · Consoles
 
-Experience and the 26 projects come from the same data objects as the map. The consoles at the bottom are labelled as a replay: the agent-team log, and a LoRA fine-tuning monitor shaped like a real run (3 epochs × 750 steps, warmup then cosine learning rate, eval every 250 steps). Those numbers are illustrative.
+Experience and the 27 projects come from the same data objects as the map. The consoles at the bottom are labelled as a replay: the agent-team log, and a LoRA fine-tuning monitor shaped like a real run (3 epochs × 750 steps, warmup then cosine learning rate, eval every 250 steps). Those numbers are illustrative.
 
 ### Working on it
 

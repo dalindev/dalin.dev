@@ -156,6 +156,12 @@ Hundreds of millions of rows, partitioned. Key queries went from over a minute t
 
 The daily mistakes review adds real incidents; the QA bot replays each PR blind in a clean worktree and is scored caught, partial, or missed. Blind catch rate went from 73% to 81%. Paused Nov 2026 in favour of a post-deploy Verification agent.
 
+### Lab: cup strike
+
+2026 · proto · personal · lab/cup/
+
+A personal experiment, in my own time. In a physics simulator a pusher strikes a cup; a network of about a million weights watches the first fraction of a second and predicts whether the cup stays, tips over, or falls off, without being told the table's friction. 0.956 right after 0.2 s, against 0.720 for always guessing "stays". Clearly worse on ice outside the friction range it trained on. All simulated. In progress.
+
 ### xnohub.com
 
 2024 · live · personal · https://xnohub.com
@@ -478,7 +484,7 @@ Yes, most of my career has been building from zero. At Parker AI I built the web
 
 ### What are your side projects?
 
-On the side: [Agent Island](https://agent-island-liard.vercel.app/), a live pixel-art island where agents show what they're working on; [xnohub.com](https://xnohub.com), a real-time 3D globe of the Nano network; and [LocalXNO.com](https://localxno.com), a Nano marketplace on Next.js and Supabase. Earlier, PayPaw, a payment service for the Bytom blockchain, took first place and a $30K prize at a dev challenge. Plus tons of side projects I never released, built just for fun.
+On the side: [Agent Island](https://agent-island-liard.vercel.app/), a live pixel-art island where agents show what they're working on; [xnohub.com](https://xnohub.com), a real-time 3D globe of the Nano network; and [LocalXNO.com](https://localxno.com), a Nano marketplace on Next.js and Supabase. Earlier, PayPaw, a payment service for the Bytom blockchain, took first place and a $30K prize at a dev challenge. Plus tons of side projects I never released, built just for fun. My research experiments have their own page, the [Lab](https://dalin.dev/lab/).
 
 ### How do you use AI in your own work?
 
@@ -504,21 +510,27 @@ I love games, and fishing when the weather's good. I make videos too, and edit t
 
 For fun, I use AI to reverse-engineer things, like game mechanics that look random: I work out the hidden formulas and probabilities behind them until the system makes sense. It's mostly maths, and I love it. I also run crazy experiments with local models on my own machine to see where the limits are, and I have tons of side projects I never released, built just for fun.
 
+### What is the lab?
+
+The [Lab](https://dalin.dev/lab/) holds my personal experiments, done in my own time and not connected to any employer. The first is about world models: [can a small model tell how slippery a table is?](https://dalin.dev/lab/cup/) In a physics simulator a pusher strikes a cup. A network of about a million weights watches the first fraction of a second and predicts whether the cup stays, tips over, or falls off, without being told the table's friction. After 0.2 s it gets 0.956 of outcomes right; always guessing "stays" gets 0.720. It does well inside the friction range it trained on and clearly worse on ice outside it, and everything is simulated: no real-world data. The demo and a view inside the network run in your browser. It's still in progress.
+
+More from the cup page: a second model, a transformer of about 6.65 million weights, reads one camera's frames through a frozen DINOv2 and gets 0.924 right on the same strikes. It was trained two ways: with labels, and JEPA-style, predicting future frames in feature space with no labels. With only 100 labels, pretraining on unlabelled video first scored 0.892 against 0.741 from scratch, a known effect, measured here on one small task. What it does not show: no paper's numbers were reproduced, most results rest on 1 to 3 seeds, and the camera never moved. [Each Lab page](https://dalin.dev/lab/) lists its own limits.
+
 ### What can I ask?
 
-Ask me about Dalin's work in plain words. Good ones to start with: AI, agents, Grok bots, Agent Island, Ship Loops, fine-tuning, evals, Postgres, Shopify, experience, or how to get in touch. After any answer you can say 'tell me more', or ask how I work.
+Ask me about Dalin's work in plain words. Good ones to start with: AI, agents, Grok bots, Agent Island, Ship Loops, fine-tuning, evals, Postgres, Shopify, the Lab, experience, or how to get in touch. After any answer you can say 'tell me more', or ask how I work.
 
 ### How does this work?
 
-Short version: one real part, one staged part. A small neural network, about half a million weights, trained in your browser when this page loaded. It reads your words and picks which of 44 hand-written answers fits, or says it doesn't know. If you type one of Dalin's own keywords word for word, that answer wins outright (a bare "test" is taken as a mic check). The staged part is the typing: the answers were written ahead of time from his resume and notes, so nothing is generated. [How it works](https://dalin.dev/#how) walks through each step.
+Short version: one real part, one staged part. A small neural network, about half a million weights, trained in your browser when this page loaded. It reads your words and picks which of 45 hand-written answers fits, or says it doesn't know. If you type one of Dalin's own keywords word for word, that answer wins outright (a bare "test" is taken as a mic check). The staged part is the typing: the answers were written ahead of time from his resume and notes, so nothing is generated. [How it works](https://dalin.dev/#how) walks through each step.
 
 ### Is this a real LLM?
 
-No, and I'd rather be upfront about it. I'm a classifier, not a language model: a small neural network that trained in your browser when this page loaded, and whose only job is to choose one of 44 answers Dalin wrote ahead of time. The network, its probabilities, and the thumbs-up gradient step are all real. There's no API call, and nothing you type leaves your browser. I can't invent facts, but I can still pick the wrong answer, about 10 times in 100 on a blind test. The real models are Dalin's day job: self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost. [How it works](https://dalin.dev/#how)
+No, and I'd rather be upfront about it. I'm a classifier, not a language model: a small neural network that trained in your browser when this page loaded, and whose only job is to choose one of 45 answers Dalin wrote ahead of time. The network, its probabilities, and the thumbs-up gradient step are all real. There's no API call, and nothing you type leaves your browser. I can't invent facts, but I can still pick the wrong answer, about 8 times in 100 on a blind test. The real models are Dalin's day job: self-hosted fine-tuned LLMs that match frontier-model quality at 200× lower cost. [How it works](https://dalin.dev/#how)
 
 ### What were you trained on?
 
-Three layers of data. The answers are Dalin's resume and project notes, written by hand, each with keywords and example questions he wrote. On top sit about 5,100 practice questions written by a large language model (Claude) that was shown only the answers: recruiters, engineers, typos, and things I should refuse. The classifier trained on all of it right here when the page loaded, in plain JavaScript; the title bar shows how long that took on your device. A separate blind set it never trained on keeps the score. Thumbs-up and thumbs-down run one more real gradient step on your question, kept only in this browser. The big version runs at Parker AI, where user reactions feed a fine-tuning queue for self-hosted models and LLM judges.
+Three layers of data. The answers are Dalin's resume and project notes, written by hand, each with keywords and example questions he wrote. On top sit about 5,200 practice questions written by a large language model (Claude) that was shown only the answers: recruiters, engineers, typos, and things I should refuse. The classifier trained on all of it right here when the page loaded, in plain JavaScript; the title bar shows how long that took on your device. A separate blind set it never trained on keeps the score. Thumbs-up and thumbs-down run one more real gradient step on your question, kept only in this browser. The big version runs at Parker AI, where user reactions feed a fine-tuning queue for self-hosted models and LLM judges.
 
 ### How was this site built?
 

@@ -200,5 +200,14 @@
 {"q":"How did you make the 3D office?","expect":"meta_site","also":[],"persona":"recruiter"},
 {"q":"Did AI build this site?","expect":"meta_site","also":[],"persona":"recruiter"},
 {"q":"Cool, thank you","expect":"smalltalk","also":[],"persona":"recruiter"},
-{"q":"ok cool","expect":"smalltalk","also":[],"persona":"recruiter"}
+{"q":"ok cool","expect":"smalltalk","also":[],"persona":"recruiter"},
+{"q":"What is the Lab section on Dalin's site?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Is the Lab work connected to his employer, or done on his own time?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Can you explain the cup experiment in simple terms?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"What does his world model experiment try to figure out?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"How accurate is the model that predicts whether the cup falls?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Was any of the cup experiment done with real-world data?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Can I try the slippery table demo in my browser?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Is the physics experiment finished or still ongoing?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"What are the limitations of Dalin's cup prediction results?","expect":"lab","also":[],"persona":"recruiter"}
 ]

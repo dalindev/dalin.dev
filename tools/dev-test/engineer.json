@@ -232,5 +232,14 @@
 {"q":"lol this is clever","expect":"smalltalk","also":[],"persona":"engineer"},
 {"q":"impressive work","expect":"smalltalk","also":[],"persona":"engineer"},
 {"q":"ok thanks","expect":"smalltalk","also":[],"persona":"engineer"},
-{"q":"nice, solid hack","expect":"smalltalk","also":[],"persona":"engineer"}
+{"q":"nice, solid hack","expect":"smalltalk","also":[],"persona":"engineer"},
+{"q":"how does the cup model do outside the training friction range","expect":"lab","also":[],"persona":"engineer"},
+{"q":"what's the majority-class baseline for the cup outcome task","expect":"lab","also":[],"persona":"engineer"},
+{"q":"how many params is the network that predicts cup stays/tips/falls","expect":"lab","also":[],"persona":"engineer"},
+{"q":"did jepa-style pretraining actually help with only 100 labels?","expect":"lab","also":[],"persona":"engineer"},
+{"q":"what encoder does the vision transformer use, frozen dinov2?","expect":"lab","also":[],"persona":"engineer"},
+{"q":"does the model get the table friction as an input or infer it","expect":"lab","also":[],"persona":"engineer"},
+{"q":"how much of the strike does it see before predicting? 0.2s?","expect":"lab","also":[],"persona":"engineer"},
+{"q":"single fixed camera or varied viewpoints in the cup experiment","expect":"lab","also":[],"persona":"engineer"},
+{"q":"did you reproduce any paper's results with the world model work","expect":"lab","also":[],"persona":"engineer"}
 ]

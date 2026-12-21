@@ -243,7 +243,7 @@ group("README.md quotes the page's own sizes and training figures, and the tests
   check(keys + ex + practice + refuse === st.n, `the four kinds of training question add to ${keys + ex + practice + refuse}, the network trains on ${st.n}`);
   rows('| | Count | Written by |', [['Answers', f(S.KB.length), 'me'], ['Keywords', f(keys), 'me'], ['Example questions', f(ex), 'me'],
     ['Practice questions', f(practice), 'a large language model (Claude), from the answer texts alone'], ['Questions to refuse', f(refuse), "the same, asked for things the answers don't cover"]]);
-  said(/the same (\d+) answers and ([\d,]+) pairs/, 'the answers and pairs it went to', S.KB.length, f(st.n));
+  said(/: (\d+) answers and ([\d,]+) pairs in all/, 'the answers and pairs it went to', S.KB.length, f(st.n));
   // the two tests' sizes (counts only), the score table's row labels and the sentences that name the same sizes
   const blind = loadSets('blind'), dev = loadSets('dev'), n = x => x.recruiter.length + x.engineer.length + x.messy.length;
   rows('| | Blind | Development |', [['Questions with a written answer (recruiter, engineer and typed-in-a-hurry voices)', n(blind), n(dev)], ['Questions to refuse', blind.oos.length, dev.oos.length],
