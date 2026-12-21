@@ -190,5 +190,12 @@
 {"q":"sick site, what'd u use","expect":"meta_site","also":[],"persona":"messy","kind":"f"},
 {"q":"thx a lot thats helpfull","expect":"smalltalk","also":[],"persona":"messy","kind":"b+c+g"},
 {"q":"very nice bot, I am liking it","expect":"smalltalk","also":[],"persona":"messy","kind":"d"},
-{"q":"oh wow ok that's pretty neat thank you","expect":"smalltalk","also":[],"persona":"messy","kind":"e"}
+{"q":"oh wow ok that's pretty neat thank you","expect":"smalltalk","also":[],"persona":"messy","kind":"e"},
+{"q":"wats the lab thing on ur site","expect":"lab","also":[],"persona":"messy"},
+{"q":"the cup pusher thing how does it know table slipery","expect":"lab","also":[],"persona":"messy"},
+{"q":"so u predict if cup fall off table from like 0.2 sec??","expect":"lab","also":[],"persona":"messy"},
+{"q":"is this experiment related to ur job or personal","expect":"lab","also":[],"persona":"messy"},
+{"q":"physics sim world model thing u built what it not show / limitations","expect":"lab","also":[],"persona":"messy"},
+{"q":"how big network for the cup one, million weights?","expect":"lab","also":[],"persona":"messy"},
+{"q":"world model project still in progres or done","expect":"lab","also":[],"persona":"messy"}
 ]

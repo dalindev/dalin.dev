@@ -282,10 +282,11 @@ group('a skill question about a name that can only mean the skill gets the map\'
   }
   check(['ever used express?', 'how good are you with express?', 'how well do you know express?'].every(q => decide(q).by === 'map lookup'), 'none of the new ways to ask about Express is a map lookup');
   // the network still overrules when it is that sure of an answer of its own
-  const m = decide('multi-agent experience?');
-  check(m.skill && m.skill.asked, '"multi-agent experience?" is not read as a skill question');
-  check((m.id === 'agents' && m.by === 'classifier' && m.p >= R.SKILL_YIELD) || (m.id === 'skill:agent_loops' && m.by === 'map lookup'), `"multi-agent experience?" → ${m.id} (${m.by} ${m.p.toFixed(2)})`);
-  check(m.id === 'agents', `"multi-agent experience?" no longer gets the written answer about agents (${m.id}): the network is under ${R.SKILL_YIELD} sure of it now`);
+  // ("multi-agent experience?" was the example until the Lab answer was added; the network is under the bar on it now, and it gets the map's line)
+  const m = decide('self-healing data experience?');
+  check(m.skill && m.skill.asked, '"self-healing data experience?" is not read as a skill question');
+  check((m.id === 'data' && m.by === 'classifier' && m.p >= R.SKILL_YIELD) || (m.id === 'skill:selfheal' && m.by === 'map lookup'), `"self-healing data experience?" → ${m.id} (${m.by} ${m.p.toFixed(2)})`);
+  check(m.id === 'data', `"self-healing data experience?" no longer gets the written answer about data (${m.id}): the network is under ${R.SKILL_YIELD} sure of it now`);
 });
 
 group('a skill question\'s frame is not part of the keywords: "have you used temporal?" is the keyword "temporal"', () => {

@@ -105,18 +105,18 @@ const sideKey = S => {
   S.renderProjects();
   const btn = S.byId['svc-toggle'], h = list.innerHTML;
   const visible = () => cards.filter(c => !c.cls.has('svc-hidden')).length;
-  ok(S.byId['services-count'].textContent === '· 26 projects', 'A10 count reads projects', S.byId['services-count'].textContent);
-  ok((h.match(/<a class="visit" href="[^"]+"/g) || []).length === S.PROJECTS.filter(p => p.url).length && S.PROJECTS.filter(p => p.url).length === 4, 'A5 VISIT is a real link on each linked card');
-  ok((h.match(/<h3 class="name">/g) || []).length === 26, 'seo-a11y:A11 project names are h3');
-  const want = { 1440: [8, 18], 1000: [9, 17], 700: [6, 20], 375: [5, 21], 1300: [8, 18], 900: [6, 20], 560: [5, 21], 561: [6, 20] };
+  ok(S.byId['services-count'].textContent === '· 27 projects', 'A10 count reads projects', S.byId['services-count'].textContent);
+  ok((h.match(/<a class="visit" href="[^"]+"/g) || []).length === S.PROJECTS.filter(p => p.url).length && S.PROJECTS.filter(p => p.url).length === 5, 'A5 VISIT is a real link on each linked card');
+  ok((h.match(/<h3 class="name">/g) || []).length === 27, 'seo-a11y:A11 project names are h3');
+  const want = { 1440: [8, 19], 1000: [9, 18], 700: [6, 21], 375: [5, 22], 1300: [8, 19], 900: [6, 21], 560: [5, 22], 561: [6, 21] };
   for (const [w, [v, n]] of Object.entries(want)) {
     S.resize(+w);
     ok(visible() === v && btn.textContent === `↓ Show ${n} more projects` && !btn.hidden, `A9 width ${w}: ${v} visible, "Show ${n} more projects"`, `${visible()} / ${btn.textContent}`);
   }
   btn.dispatch('click');
-  ok(visible() === 26 && btn.textContent === '↑ Show fewer' && btn.attrs['aria-expanded'] === 'true', 'A9 expand shows all');
+  ok(visible() === 27 && btn.textContent === '↑ Show fewer' && btn.attrs['aria-expanded'] === 'true', 'A9 expand shows all');
   S.resize(1000);
-  ok(visible() === 26, 'A9 resize while expanded keeps all');
+  ok(visible() === 27, 'A9 resize while expanded keeps all');
   btn.dispatch('click');
   ok(visible() === 9 && btn.attrs['aria-expanded'] === 'false', 'A9 collapse follows the current column count');
   ok(/US\$30K prize/.test(S.PROJECTS.find(p => p.id === 'paypaw').desc) && !/USD \$/.test(src), 'content:A12 US$30K');

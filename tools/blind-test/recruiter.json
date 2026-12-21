@@ -165,5 +165,12 @@
 {"q":"Is this site just one HTML file?","expect":"meta_site","also":[],"persona":"recruiter"},
 {"q":"cool, nice site","expect":"smalltalk","also":[],"persona":"recruiter"},
 {"q":"ok great","expect":"smalltalk","also":[],"persona":"recruiter"},
-{"q":"lol nice","expect":"smalltalk","also":[],"persona":"recruiter"}
+{"q":"lol nice","expect":"smalltalk","also":[],"persona":"recruiter"},
+{"q":"Is the Lab work something he does for his employer or on his own?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Does Dalin do any independent research on world models?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Can you explain the experiment with the cup and the table?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"How accurate is the model in your cup experiment?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Is the cup project finished, or are you still working on it?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Was any of the experiment tested with real-world data?","expect":"lab","also":[],"persona":"recruiter"},
+{"q":"Can I try the experiment demo myself in my browser?","expect":"lab","also":[],"persona":"recruiter"}
 ]

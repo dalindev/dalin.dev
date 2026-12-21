@@ -199,5 +199,12 @@
 {"q":"Did you build this site with AI help?","expect":"meta_site","also":[],"persona":"engineer"},
 {"q":"Is this page a static file or server-rendered?","expect":"meta_site","also":[],"persona":"engineer"},
 {"q":"neat hack, nice","expect":"smalltalk","also":[],"persona":"engineer"},
-{"q":"this is slick","expect":"smalltalk","also":[],"persona":"engineer"}
+{"q":"this is slick","expect":"smalltalk","also":[],"persona":"engineer"},
+{"q":"how many params is the cup outcome model","expect":"lab","also":[],"persona":"engineer"},
+{"q":"what's the majority-class baseline vs your accuracy on the cup strikes","expect":"lab","also":[],"persona":"engineer"},
+{"q":"does the friction model generalise outside the training range","expect":"lab","also":[],"persona":"engineer"},
+{"q":"did you try jepa-style pretraining in feature space","expect":"lab","also":[],"persona":"engineer"},
+{"q":"how much does self-supervised pretraining help in the low-label regime","expect":"lab","also":[],"persona":"engineer"},
+{"q":"what are the output classes, stays / tips / falls off?","expect":"lab","also":[],"persona":"engineer"},
+{"q":"is the vision model on a frozen dinov2 backbone","expect":"lab","also":[],"persona":"engineer"}
 ]

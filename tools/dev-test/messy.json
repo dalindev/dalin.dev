@@ -218,5 +218,15 @@
 {"q":"ur pretty smart","expect":"smalltalk","also":[],"persona":"messy","kind":"c"},
 {"q":"That's very nice, thank you for answer.","expect":"smalltalk","also":[],"persona":"messy","kind":"d"},
 {"q":"wow this is so cool lol","expect":"smalltalk","also":[],"persona":"messy","kind":"f"},
-{"q":"awsome thanks","expect":"smalltalk","also":[],"persona":"messy","kind":"b"}
+{"q":"awsome thanks","expect":"smalltalk","also":[],"persona":"messy","kind":"b"},
+{"q":"wat is the lab thing on ur site","expect":"lab","also":[],"persona":"messy"},
+{"q":"u do research on ur own or for work?","expect":"lab","also":[],"persona":"messy"},
+{"q":"tell me abt the cup and pusher experiment pls","expect":"lab","also":[],"persona":"messy"},
+{"q":"how slippery table model works??","expect":"lab","also":[],"persona":"messy"},
+{"q":"accuracy of cup predict vs just guess stays","expect":"lab","also":[],"persona":"messy"},
+{"q":"does it work on ice","expect":"lab","also":[],"persona":"messy"},
+{"q":"is all simulated or u used real video","expect":"lab","also":[],"persona":"messy"},
+{"q":"so the world model thing is it done yet or still wip","expect":"lab","also":[],"persona":"messy"},
+{"q":"jepa no labels predict future frames how it go","expect":"lab","also":[],"persona":"messy"},
+{"q":"how big ur cup model like how many weights","expect":"lab","also":[],"persona":"messy"}
 ]
